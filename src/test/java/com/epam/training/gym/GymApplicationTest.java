@@ -116,6 +116,31 @@ public class GymApplicationTest {
     }
 
     @Test
+    void noAuthorizationHeader_returnsUnauthorizedWithApiError() throws Exception {
+        HttpResponse<String> response = send("GET", TestPaths.TRAINEES + "/Emily.Johnson", null, null);
+
+        assertEquals(401, response.statusCode());
+        assertEquals("Basic realm=\"Gym CRM\"", response.headers().firstValue("WWW-Authenticate").orElse(null));
+        assertEquals("Authentication required", JSON.readTree(response.body()).get("message").asString());
+    }
+
+    @Test
+    void wrongPassword_anotherUsersData_returnsUnauthorizedNotForbidden() throws Exception {
+        HttpResponse<String> response = send("PUT", TestPaths.TRAINEES + "/Michael.Brown/trainers",
+                TestAuth.basic("Emily.Johnson", "wrong"), "{\"trainerUsernames\": []}");
+
+        assertEquals(401, response.statusCode());
+        assertEquals("Invalid username or password", JSON.readTree(response.body()).get("message").asString());
+    }
+
+    @Test
+    void registrationPath_otherMethodWithoutSignIn_returnsMethodNotAllowed() throws Exception {
+        HttpResponse<String> response = send("GET", TestPaths.TRAINEES, null, null);
+
+        assertEquals(405, response.statusCode());
+    }
+
+    @Test
     void registration_thenLoginAndOwnProfile_succeed() throws Exception {
         HttpResponse<String> registered = send("POST", TestPaths.TRAINEES, null,
                 "{\"firstName\": \"Full\", \"lastName\": \"Stack\"}");

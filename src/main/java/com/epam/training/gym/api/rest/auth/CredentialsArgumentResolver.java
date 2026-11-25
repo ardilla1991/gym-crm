@@ -14,7 +14,7 @@ import java.util.Base64;
 
 /**
  * Fills a Credentials parameter of a controller method from the HTTP Basic Authorization header.
- * Only parses the header; the password is checked by AuthenticationInterceptor and the services.
+ * Only parses the header; the password is checked by Spring Security and the services.
  */
 public class CredentialsArgumentResolver implements HandlerMethodArgumentResolver {
 

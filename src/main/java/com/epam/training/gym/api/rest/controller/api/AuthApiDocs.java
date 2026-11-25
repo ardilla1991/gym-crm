@@ -17,7 +17,7 @@ public interface AuthApiDocs {
             description = "Checks that the username and password match a trainee or a trainer.")
     @ApiResponse(responseCode = "200", description = "Username and password are correct")
     @ApiResponse(responseCode = "401", description = "Missing or wrong username or password")
-    void login(Credentials credentials);
+    void login();
 
     @Operation(summary = "Change password (item 4)",
             description = "The username and the old password go in the Authorization header, "
