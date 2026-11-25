@@ -2,7 +2,6 @@ package com.epam.training.gym.api.rest.controller.api;
 
 import com.epam.training.gym.api.rest.ApiDocumentation;
 import com.epam.training.gym.api.rest.dto.TrainingTypeResponse;
-import com.epam.training.gym.model.auth.Credentials;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -19,5 +18,5 @@ public interface TrainingTypeApiDocs {
             description = "Available to any signed-in user. Ordered by name.")
     @ApiResponse(responseCode = "200", description = "Id and name of every training type")
     @ApiResponse(responseCode = "401", description = "Missing or wrong username or password")
-    List<TrainingTypeResponse> getAll(Credentials credentials);
+    List<TrainingTypeResponse> getAll();
 }

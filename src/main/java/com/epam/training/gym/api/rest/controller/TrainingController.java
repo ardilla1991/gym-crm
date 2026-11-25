@@ -6,12 +6,13 @@ import com.epam.training.gym.api.rest.auth.AccessChecker;
 import com.epam.training.gym.api.rest.controller.api.TrainingApiDocs;
 import com.epam.training.gym.api.rest.dto.AddTrainingRequest;
 import com.epam.training.gym.api.rest.mapper.TrainingMapper;
-import com.epam.training.gym.model.auth.Credentials;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.security.Principal;
 
 /** Training endpoints. Swagger docs: TrainingApiDocs. */
 @RestController
@@ -26,8 +27,8 @@ public class TrainingController implements TrainingApiDocs {
 
     @Override
     @PostMapping
-    public void add(Credentials credentials, @Valid @RequestBody AddTrainingRequest request) {
-        AccessChecker.requireOwner(credentials, request.traineeUsername());
-        facade.addTraining(credentials, request.trainerUsername(), TrainingMapper.toModel(request));
+    public void add(Principal principal, @Valid @RequestBody AddTrainingRequest request) {
+        AccessChecker.requireOwner(principal, request.traineeUsername());
+        facade.addTraining(request.traineeUsername(), request.trainerUsername(), TrainingMapper.toModel(request));
     }
 }

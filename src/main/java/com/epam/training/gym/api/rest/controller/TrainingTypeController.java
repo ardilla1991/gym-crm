@@ -5,7 +5,6 @@ import com.epam.training.gym.api.rest.ApiPaths;
 import com.epam.training.gym.api.rest.controller.api.TrainingTypeApiDocs;
 import com.epam.training.gym.api.rest.dto.TrainingTypeResponse;
 import com.epam.training.gym.api.rest.mapper.TrainingMapper;
-import com.epam.training.gym.model.auth.Credentials;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,7 +24,7 @@ public class TrainingTypeController implements TrainingTypeApiDocs {
 
     @Override
     @GetMapping
-    public List<TrainingTypeResponse> getAll(Credentials credentials) {
-        return TrainingMapper.toResponses(facade.getTrainingTypes(credentials));
+    public List<TrainingTypeResponse> getAll() {
+        return TrainingMapper.toResponses(facade.getTrainingTypes());
     }
 }

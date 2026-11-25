@@ -6,7 +6,6 @@ import com.epam.training.gym.model.auth.Credentials;
 import com.epam.training.gym.persistence.dao.UserDao;
 import com.epam.training.gym.service.AccountService;
 import com.epam.training.gym.service.auth.UserAuthenticator;
-import com.epam.training.gym.service.exception.AuthenticationException;
 import com.epam.training.gym.service.exception.EntityNotFoundException;
 import com.epam.training.gym.service.exception.InvalidStateException;
 import org.slf4j.Logger;
@@ -26,7 +25,6 @@ public abstract class AbstractProfileService<M extends UserProfile> implements A
     protected final Logger log = LoggerFactory.getLogger(getClass());
 
     private final String profileName;
-
     private UserAuthenticator userAuthenticator;
     private UserDao userDao;
 
@@ -52,58 +50,44 @@ public abstract class AbstractProfileService<M extends UserProfile> implements A
 
     @Override
     @Transactional(readOnly = true)
-    public M getProfile(Credentials credentials, String username) {
-        userAuthenticator.authenticate(credentials);
-        M profile = findProfileByUsername(username)
-                .orElseThrow(() -> new EntityNotFoundException(profileName, username));
-        log.info("{} profile read: username={}, by={}", profileName, username, credentials.username());
+    public M getProfile(String username) {
+        M profile = getProfileWithDetails(username);
+        log.info("{} profile read: username={}", profileName, username);
         return profile;
     }
 
     @Override
     @Transactional(readOnly = true)
     public boolean matchCredentials(Credentials credentials) {
-        boolean matches = findWithCredentials(credentials).isPresent();
+        boolean matches = userAuthenticator.matches(credentials) && findByUsername(credentials.username()).isPresent();
         log.debug("{} credentials check: username={}, matches={}", profileName, credentials.username(), matches);
         return matches;
     }
 
     @Override
     @Transactional
-    public void changeActiveStatus(Credentials credentials, boolean active) {
-        User user = authenticate(credentials).getUser();
+    public void changeActiveStatus(String username, boolean active) {
+        User user = getOwnProfile(username).getUser();
         if (user.isActive() == active) {
             throw new InvalidStateException(profileName + " is already " + statusName(active));
         }
         user.setActive(active);
         userDao.updateActive(user);
-        log.info("{} {} is now {}", profileName, user.getUsername(), statusName(active));
+        log.info("{} {} is now {}", profileName, username, statusName(active));
     }
 
-    /** The caller's own profile, if the credentials are right; every operation except create starts with it. */
     @Override
     @Transactional(readOnly = true)
-    public M authenticate(Credentials credentials) {
-        return findWithCredentials(credentials).orElseThrow(() -> {
-            log.warn("{} authentication failed: username={}", profileName, credentials.username());
-            return new AuthenticationException();
-        });
+    public M getOwnProfile(String username) {
+        return findByUsername(username).orElseThrow(() -> new EntityNotFoundException(profileName, username));
+    }
+
+    /** The profile with its linked list loaded: for operations that return the whole profile. */
+    protected M getProfileWithDetails(String username) {
+        return findProfileByUsername(username).orElseThrow(() -> new EntityNotFoundException(profileName, username));
     }
 
     private static String statusName(boolean active) {
         return active ? "active" : "inactive";
-    }
-
-    private Optional<M> findWithCredentials(Credentials credentials) {
-        return userAuthenticator.matches(credentials)
-                ? findByUsername(credentials.username())
-                : Optional.empty();
-    }
-
-    /** Like authenticate, but loads the profile with its linked list: for operations that return the profile. */
-    protected M authenticateWithDetails(Credentials credentials) {
-        authenticate(credentials);
-        return findProfileByUsername(credentials.username())
-                .orElseThrow(() -> new EntityNotFoundException(profileName, credentials.username()));
     }
 }

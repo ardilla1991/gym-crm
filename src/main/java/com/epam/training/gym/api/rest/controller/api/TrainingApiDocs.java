@@ -2,11 +2,12 @@ package com.epam.training.gym.api.rest.controller.api;
 
 import com.epam.training.gym.api.rest.ApiDocumentation;
 import com.epam.training.gym.api.rest.dto.AddTrainingRequest;
-import com.epam.training.gym.model.auth.Credentials;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+
+import java.security.Principal;
 
 /** Swagger documentation of TrainingController: kept apart so that the controller shows only routing and logic. */
 @Tag(name = "Trainings", description = "Adding trainings")
@@ -22,5 +23,5 @@ public interface TrainingApiDocs {
     @ApiResponse(responseCode = "403", description = "traineeUsername is not the signed-in user")
     @ApiResponse(responseCode = "404", description = "The trainer does not exist")
     @ApiResponse(responseCode = "409", description = "The trainer is not active")
-    void add(Credentials credentials, AddTrainingRequest request);
+    void add(Principal principal, AddTrainingRequest request);
 }

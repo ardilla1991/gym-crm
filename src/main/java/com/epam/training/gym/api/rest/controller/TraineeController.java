@@ -10,13 +10,13 @@ import com.epam.training.gym.api.rest.mapper.TrainerMapper;
 import com.epam.training.gym.api.rest.mapper.TrainingMapper;
 import com.epam.training.gym.model.Trainee;
 import com.epam.training.gym.model.TrainingTypeName;
-import com.epam.training.gym.model.auth.Credentials;
 import com.epam.training.gym.model.criteria.TraineeTrainingCriteria;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -41,66 +41,66 @@ public class TraineeController implements TraineeApiDocs {
 
     @Override
     @GetMapping("/{username}")
-    public TraineeProfileResponse getProfile(Credentials credentials, @PathVariable("username") String username) {
-        return TraineeMapper.toProfileResponse(facade.getTraineeProfile(credentials, username));
+    public TraineeProfileResponse getProfile(@PathVariable("username") String username) {
+        return TraineeMapper.toProfileResponse(facade.getTraineeProfile(username));
     }
 
     @Override
     @PutMapping("/{username}")
-    public TraineeProfileResponse update(Credentials credentials,
+    public TraineeProfileResponse update(Principal principal,
                                          @PathVariable("username") String username,
                                          @Valid @RequestBody UpdateTraineeRequest request) {
-        AccessChecker.requireOwner(credentials, username);
-        Trainee updated = facade.updateTrainee(credentials, TraineeMapper.toModel(request));
+        AccessChecker.requireOwner(principal, username);
+        Trainee updated = facade.updateTrainee(username, TraineeMapper.toModel(request));
 
         return TraineeMapper.toProfileResponse(updated);
     }
 
     @Override
     @DeleteMapping("/{username}")
-    public void delete(Credentials credentials, @PathVariable("username") String username) {
-        AccessChecker.requireOwner(credentials, username);
-        facade.deleteTrainee(credentials);
+    public void delete(Principal principal, @PathVariable("username") String username) {
+        AccessChecker.requireOwner(principal, username);
+        facade.deleteTrainee(username);
     }
 
     @Override
     @GetMapping("/{username}/unassigned-trainers")
-    public List<TrainerSummary> getUnassignedTrainers(Credentials credentials,
+    public List<TrainerSummary> getUnassignedTrainers(Principal principal,
                                                       @PathVariable("username") String username) {
-        AccessChecker.requireOwner(credentials, username);
-        return TrainerMapper.toSummaries(facade.getUnassignedTrainers(credentials));
+        AccessChecker.requireOwner(principal, username);
+        return TrainerMapper.toSummaries(facade.getUnassignedTrainers(username));
     }
 
     @Override
     @PutMapping("/{username}/trainers")
-    public List<TrainerSummary> updateTrainers(Credentials credentials,
+    public List<TrainerSummary> updateTrainers(Principal principal,
                                                @PathVariable("username") String username,
                                                @Valid @RequestBody UpdateTraineeTrainersRequest request) {
-        AccessChecker.requireOwner(credentials, username);
-        return TrainerMapper.toSummaries(facade.updateTraineeTrainers(credentials, request.trainerUsernames()));
+        AccessChecker.requireOwner(principal, username);
+        return TrainerMapper.toSummaries(facade.updateTraineeTrainers(username, request.trainerUsernames()));
     }
 
     @Override
     @GetMapping("/{username}/trainings")
     public List<TraineeTrainingResponse> getTrainings(
-            Credentials credentials,
+            Principal principal,
             @PathVariable("username") String username,
             @RequestParam(name = "periodFrom", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate periodFrom,
             @RequestParam(name = "periodTo", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate periodTo,
             @RequestParam(name = "trainerName", required = false) String trainerName,
             @RequestParam(name = "trainingType", required = false) TrainingTypeName trainingType) {
-        AccessChecker.requireOwner(credentials, username);
+        AccessChecker.requireOwner(principal, username);
         var criteria = new TraineeTrainingCriteria(periodFrom, periodTo, trainerName, trainingType);
 
-        return TrainingMapper.toTraineeTrainingResponses(facade.getTraineeTrainings(credentials, criteria));
+        return TrainingMapper.toTraineeTrainingResponses(facade.getTraineeTrainings(username, criteria));
     }
 
     @Override
     @PatchMapping("/{username}/active")
-    public void changeActiveStatus(Credentials credentials,
+    public void changeActiveStatus(Principal principal,
                                    @PathVariable("username") String username,
                                    @Valid @RequestBody ActivationRequest request) {
-        AccessChecker.requireOwner(credentials, username);
-        facade.changeTraineeActiveStatus(credentials, request.isActive());
+        AccessChecker.requireOwner(principal, username);
+        facade.changeTraineeActiveStatus(username, request.isActive());
     }
 }

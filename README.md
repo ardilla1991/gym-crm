@@ -155,5 +155,6 @@ Coverage report: `target/site/jacoco/index.html`.
   so a value that passes validation always fits its column.
 - Names allow only Latin letters, spaces, hyphens and apostrophes: they become the username,
   which must work in HTTP Basic (`:` splits it) and in URL paths.
-- Services check the password too, so they are safe without REST; the check runs in the persistence layer, models have no password.
+- Spring Security checks the password before the services, so they work with the signed-in username.
+  The check runs in the persistence layer, models have no password.
 - Passwords are stored as BCrypt hashes with a random salt (`BCryptPasswordEncoder`).

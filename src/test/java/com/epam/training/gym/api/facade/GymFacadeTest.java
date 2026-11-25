@@ -26,7 +26,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 public class GymFacadeTest {
 
-    private static final Credentials CREDENTIALS = new Credentials("John.Smith", "abcdefghij");
+    private static final String USERNAME = "John.Smith";
+    private static final Credentials CREDENTIALS = new Credentials(USERNAME, "abcdefghij");
     private static final String NEW_PASSWORD = "newPass123";
     private static final String OTHER_USERNAME = "Mary.Jones";
 
@@ -68,9 +69,9 @@ public class GymFacadeTest {
 
     @Test
     void changeTraineeActiveStatus_delegatesToService() {
-        facade.changeTraineeActiveStatus(CREDENTIALS, false);
+        facade.changeTraineeActiveStatus(USERNAME, false);
 
-        verify(traineeService).changeActiveStatus(CREDENTIALS, false);
+        verify(traineeService).changeActiveStatus(USERNAME, false);
     }
 
     // ---------- Trainer ----------
@@ -92,9 +93,9 @@ public class GymFacadeTest {
 
     @Test
     void changeTrainerActiveStatus_delegatesToService() {
-        facade.changeTrainerActiveStatus(CREDENTIALS, true);
+        facade.changeTrainerActiveStatus(USERNAME, true);
 
-        verify(trainerService).changeActiveStatus(CREDENTIALS, true);
+        verify(trainerService).changeActiveStatus(USERNAME, true);
     }
 
     // ---------- profiles ----------
@@ -102,17 +103,17 @@ public class GymFacadeTest {
     @Test
     void getTraineeProfile_returnsServiceResult() {
         Trainee trainee = new Trainee();
-        when(traineeService.getProfile(CREDENTIALS, OTHER_USERNAME)).thenReturn(trainee);
+        when(traineeService.getProfile(OTHER_USERNAME)).thenReturn(trainee);
 
-        assertSame(trainee, facade.getTraineeProfile(CREDENTIALS, OTHER_USERNAME));
+        assertSame(trainee, facade.getTraineeProfile(OTHER_USERNAME));
     }
 
     @Test
     void getTrainerProfile_returnsServiceResult() {
         Trainer trainer = new Trainer();
-        when(trainerService.getProfile(CREDENTIALS, OTHER_USERNAME)).thenReturn(trainer);
+        when(trainerService.getProfile(OTHER_USERNAME)).thenReturn(trainer);
 
-        assertSame(trainer, facade.getTrainerProfile(CREDENTIALS, OTHER_USERNAME));
+        assertSame(trainer, facade.getTrainerProfile(OTHER_USERNAME));
     }
 
 // ---------- update, delete ----------
@@ -121,25 +122,25 @@ public class GymFacadeTest {
     void updateTrainee_returnsServiceResult() {
         Trainee newData = new Trainee();
         Trainee updated = new Trainee();
-        when(traineeService.update(CREDENTIALS, newData)).thenReturn(updated);
+        when(traineeService.update(USERNAME, newData)).thenReturn(updated);
 
-        assertSame(updated, facade.updateTrainee(CREDENTIALS, newData));
+        assertSame(updated, facade.updateTrainee(USERNAME, newData));
     }
 
     @Test
     void updateTrainer_returnsServiceResult() {
         Trainer newData = new Trainer();
         Trainer updated = new Trainer();
-        when(trainerService.update(CREDENTIALS, newData)).thenReturn(updated);
+        when(trainerService.update(USERNAME, newData)).thenReturn(updated);
 
-        assertSame(updated, facade.updateTrainer(CREDENTIALS, newData));
+        assertSame(updated, facade.updateTrainer(USERNAME, newData));
     }
 
     @Test
     void deleteTrainee_delegatesToService() {
-        facade.deleteTrainee(CREDENTIALS);
+        facade.deleteTrainee(USERNAME);
 
-        verify(traineeService).delete(CREDENTIALS);
+        verify(traineeService).delete(USERNAME);
     }
 
 // ---------- trainings ----------
@@ -148,26 +149,26 @@ public class GymFacadeTest {
     void getTraineeTrainings_returnsServiceResult() {
         TraineeTrainingCriteria criteria = TraineeTrainingCriteria.builder().build();
         List<Training> trainings = List.of(new Training());
-        when(traineeService.getTrainings(CREDENTIALS, criteria)).thenReturn(trainings);
+        when(traineeService.getTrainings(USERNAME, criteria)).thenReturn(trainings);
 
-        assertSame(trainings, facade.getTraineeTrainings(CREDENTIALS, criteria));
+        assertSame(trainings, facade.getTraineeTrainings(USERNAME, criteria));
     }
 
     @Test
     void getTrainerTrainings_returnsServiceResult() {
         TrainerTrainingCriteria criteria = TrainerTrainingCriteria.builder().build();
         List<Training> trainings = List.of(new Training());
-        when(trainerService.getTrainings(CREDENTIALS, criteria)).thenReturn(trainings);
+        when(trainerService.getTrainings(USERNAME, criteria)).thenReturn(trainings);
 
-        assertSame(trainings, facade.getTrainerTrainings(CREDENTIALS, criteria));
+        assertSame(trainings, facade.getTrainerTrainings(USERNAME, criteria));
     }
 
     @Test
     void addTraining_returnsServiceResult() {
         Training training = new Training();
-        when(trainingService.addTraining(CREDENTIALS, "Anna.Lee", training)).thenReturn(training);
+        when(trainingService.addTraining(USERNAME, "Anna.Lee", training)).thenReturn(training);
 
-        assertSame(training, facade.addTraining(CREDENTIALS, "Anna.Lee", training));
+        assertSame(training, facade.addTraining(USERNAME, "Anna.Lee", training));
     }
 
 // ---------- trainee's trainers ----------
@@ -175,18 +176,18 @@ public class GymFacadeTest {
     @Test
     void getUnassignedTrainers_returnsServiceResult() {
         List<Trainer> trainers = List.of(new Trainer());
-        when(traineeService.getUnassignedTrainers(CREDENTIALS)).thenReturn(trainers);
+        when(traineeService.getUnassignedTrainers(USERNAME)).thenReturn(trainers);
 
-        assertSame(trainers, facade.getUnassignedTrainers(CREDENTIALS));
+        assertSame(trainers, facade.getUnassignedTrainers(USERNAME));
     }
 
     @Test
     void updateTraineeTrainers_returnsServiceResult() {
         List<String> usernames = List.of("Anna.Lee");
         List<Trainer> trainers = List.of(new Trainer());
-        when(traineeService.updateTrainers(CREDENTIALS, usernames)).thenReturn(trainers);
+        when(traineeService.updateTrainers(USERNAME, usernames)).thenReturn(trainers);
 
-        assertSame(trainers, facade.updateTraineeTrainers(CREDENTIALS, usernames));
+        assertSame(trainers, facade.updateTraineeTrainers(USERNAME, usernames));
     }
 
     @Test
@@ -199,8 +200,8 @@ public class GymFacadeTest {
     @Test
     void getTrainingTypes_returnsServiceResult() {
         List<TrainingType> types = List.of(new TrainingType(2L, TrainingTypeName.YOGA));
-        when(trainingService.getTrainingTypes(CREDENTIALS)).thenReturn(types);
+        when(trainingService.getTrainingTypes()).thenReturn(types);
 
-        assertSame(types, facade.getTrainingTypes(CREDENTIALS));
+        assertSame(types, facade.getTrainingTypes());
     }
 }
