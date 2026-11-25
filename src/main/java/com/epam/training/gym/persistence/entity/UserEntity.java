@@ -33,7 +33,7 @@ public class UserEntity {
     @Column(name = "username", nullable = false, unique = true)
     private String username;
 
-    /** Excluded from toString() so it never ends up in logs. */
+    /** A BCrypt hash with its salt. Excluded from toString() so it never ends up in logs. */
     @ToString.Exclude
     @Column(name = "password", nullable = false)
     private String password;

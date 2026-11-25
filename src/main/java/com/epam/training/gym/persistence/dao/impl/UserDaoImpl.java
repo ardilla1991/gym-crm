@@ -8,6 +8,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -19,10 +21,16 @@ public class UserDaoImpl implements UserDao {
     private static final Logger log = LoggerFactory.getLogger(UserDaoImpl.class);
 
     private EntityManager entityManager;
+    private PasswordEncoder passwordEncoder;
 
     @PersistenceContext
     public void setEntityManager(EntityManager entityManager) {
         this.entityManager = entityManager;
+    }
+
+    @Autowired
+    public void setPasswordEncoder(PasswordEncoder passwordEncoder) {
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -35,13 +43,12 @@ public class UserDaoImpl implements UserDao {
 
     @Override
     public boolean matchesPassword(String username, String password) {
-        return !entityManager
-                .createQuery("SELECT u.id FROM User u WHERE u.username = :username AND u.password = :password",
-                        Long.class)
+        return entityManager
+                .createQuery("SELECT u.password FROM User u WHERE u.username = :username", String.class)
                 .setParameter("username", username)
-                .setParameter("password", password)
                 .getResultList()
-                .isEmpty();
+                .stream()
+                .anyMatch(hash -> passwordEncoder.matches(password, hash));
     }
 
     @Override
@@ -56,7 +63,7 @@ public class UserDaoImpl implements UserDao {
 
     @Override
     public void updatePassword(User user, String newPassword) {
-        entityManager.find(UserEntity.class, user.getId()).setPassword(newPassword);
+        entityManager.find(UserEntity.class, user.getId()).setPassword(passwordEncoder.encode(newPassword));
         log.debug("User password updated: id={}", user.getId());
     }
 

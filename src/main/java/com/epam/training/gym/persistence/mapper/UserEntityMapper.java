@@ -11,7 +11,7 @@ public final class UserEntityMapper {
 
     /**
      * All fields except the password: a model read from the database never carries it.
-     * Passwords are checked in the database (UserDao.matchesPassword); registration returns the generated one itself.
+     * Passwords are checked in the persistence layer (UserDao.matchesPassword); registration returns the generated one itself.
      */
     public static User toModel(UserEntity entity) {
         return User.builder()

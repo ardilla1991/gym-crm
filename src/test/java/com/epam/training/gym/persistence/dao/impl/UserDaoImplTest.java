@@ -8,6 +8,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class UserDaoImplTest {
     @Autowired
     private UserDao userDao;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -93,7 +97,7 @@ public class UserDaoImplTest {
         userDao.updatePassword(User.builder().id(user.getId()).build(), "newPass123");
         flushAndClear();
 
-        assertEquals("newPass123", entityManager.find(UserEntity.class, user.getId()).getPassword());
+        assertTrue(passwordEncoder.matches("newPass123", entityManager.find(UserEntity.class, user.getId()).getPassword()));
     }
 
     @Test
