@@ -111,6 +111,13 @@ public class RequestLoggingFilterTest {
     }
 
     @Test
+    void forLog_masksTokenAndOldPassword() {
+        assertEquals("{\"token\":\"***\",\"oldPassword\":\"***\"}",
+                RequestLoggingFilter.forLog("{\"token\":\"eyJhbGciOi.x.y\",\"oldPassword\":\"s3cret\"}"
+                        .getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
     void forLog_lineBreaks_becomeSpaces() {
         assertEquals("{ \"a\": 1 }", RequestLoggingFilter.forLog("{\n\"a\": 1\r\n}".getBytes(StandardCharsets.UTF_8)));
     }

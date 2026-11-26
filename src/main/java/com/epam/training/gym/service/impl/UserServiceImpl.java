@@ -87,7 +87,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void loginSucceeded(String username) {
-        // Called on every signed-in request: no write when there is nothing to clear
+        // Most logins come after no failures: then nothing is written
         userDao.findByUsername(username)
                 .filter(user -> user.getFailedLogins() > 0 || user.getBlockedUntil() != null)
                 .ifPresent(user -> {

@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 
 /**
  * Logs two lines per call under /api/v1: "started" and "completed" with status, duration and bodies.
- * Passwords are masked; 4xx are logged as WARN, 5xx as ERROR.
+ * Passwords and tokens are masked; 4xx are logged as WARN, 5xx as ERROR.
  */
 public class RequestLoggingFilter extends HttpFilter {
 
@@ -30,9 +30,9 @@ public class RequestLoggingFilter extends HttpFilter {
 
     static final int MAX_LOGGED_BODY = 1000;
 
-    /** "password": "..." and "newPassword": "..." in a JSON body. */
-    private static final Pattern PASSWORD_FIELD =
-            Pattern.compile("(\"(?:password|newPassword)\"\\s*:\\s*)\"[^\"]*\"");
+    /** "password", "oldPassword", "newPassword" and "token" in a JSON body. */
+    private static final Pattern SECRET_FIELD =
+            Pattern.compile("(\"(?:password|oldPassword|newPassword|token)\"\\s*:\\s*)\"[^\"]*\"");
 
     @Override
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -85,13 +85,13 @@ public class RequestLoggingFilter extends HttpFilter {
         return request.getMethod() + " " + request.getRequestURI() + query;
     }
 
-    /** A body as one safe log line: passwords masked, line breaks removed, cut if too long. */
+    /** A body as one safe log line: passwords and tokens masked, line breaks removed, cut if too long. */
     static String forLog(byte[] body) {
         if (body.length == 0) {
             return "-";
         }
         String text = new String(body, StandardCharsets.UTF_8).replaceAll("[\\r\\n]+", " ");
-        String masked = PASSWORD_FIELD.matcher(text).replaceAll("$1\"***\"");
+        String masked = SECRET_FIELD.matcher(text).replaceAll("$1\"***\"");
         return masked.length() > MAX_LOGGED_BODY ? masked.substring(0, MAX_LOGGED_BODY) + "..." : masked;
     }
 

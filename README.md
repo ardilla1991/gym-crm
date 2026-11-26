@@ -35,25 +35,27 @@ mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
 First start on an empty database: add `"-Dspring-boot.run.arguments=--spring.jpa.hibernate.ddl-auto=create"`.
 
-**stg**: the database comes only from environment variables.
+**stg**: the database and the token secret come only from environment variables.
 ```powershell
 $env:DB_URL="jdbc:postgresql://localhost:5432/gym_crm"
 $env:DB_USERNAME="gym"
 $env:DB_PASSWORD="gym"
+$env:JWT_SECRET="at-least-32-characters-long-secret"
 mvn spring-boot:run "-Dspring-boot.run.profiles=stg"
 ```
 
-**prod**: the database comes only from environment variables.
+**prod**: the database and the token secret come only from environment variables.
 ```powershell
 $env:DB_URL="jdbc:postgresql://localhost:5432/gym_crm"
 $env:DB_USERNAME="gym"
 $env:DB_PASSWORD="gym"
+$env:JWT_SECRET="at-least-32-characters-long-secret"
 mvn spring-boot:run "-Dspring-boot.run.profiles=prod"
 ```
 
 The start log shows the profile: `The following 1 profile is active: "stg"`.
 
-- Swagger UI: http://localhost:8080/swagger-ui/index.html (**Authorize** with a user below)
+- Swagger UI: http://localhost:8080/swagger-ui/index.html (**Authorize**: `basicAuth` with a user below for Login, `bearerAuth` with its token)
 - OpenAPI JSON: http://localhost:8080/v3/api-docs
 - Health check: http://localhost:8080/api/v1/health
 - Actuator health: http://localhost:8080/actuator/health; own checks: `trainingTypes` (all training types are in the database), `memory` (heap used below 90%)
@@ -69,7 +71,8 @@ Users from `data.sql`:
 | `Jessica.Wilson` | `Rt7vN4bZ8c` | trainer |
 
 ```bash
-curl -i -u Emily.Johnson:Hq5sW1dF6y http://localhost:8080/api/v1/login
+curl -u Emily.Johnson:Hq5sW1dF6y http://localhost:8080/api/v1/login
+curl -H "Authorization: Bearer <token from the login response>" http://localhost:8080/api/v1/trainees/Emily.Johnson
 ```
 
 ## Endpoints
@@ -100,9 +103,12 @@ Bodies, query parameters and examples are in Swagger UI.
 
 ## Authentication
 
-HTTP Basic on every call except registration and the health check. The credentials are checked first
-(Spring Security, `SecurityConfig`), so wrong ones give 401 before any 400 or 403.
-Passwords have exactly 10 characters. Basic sends them in plain Base64: fine for this project on HTTP, HTTPS only in production.
+Login takes the username and password (HTTP Basic) and returns a JWT; registration returns one too.
+Every other call except registration and the health check needs it: `Authorization: Bearer <token>`.
+The token is signed with `gym.jwt.secret` (HS256, `JWT_SECRET` in stg and prod) and lives `gym.jwt.lifetime` (1 hour).
+Spring Security (`SecurityConfig`) checks it first, so a missing or wrong token gives 401 before any 400 or 403.
+Password change takes the old password in the body. Passwords have exactly 10 characters.
+Basic sends the password in plain Base64 and the token is a bearer secret: fine for this project on HTTP, HTTPS only in production.
 
 Brute force protection: after 3 failed logins in a row the user is blocked for 5 minutes, even with the right password (429).
 The counter and the block are stored in `users` (`failed_logins`, `blocked_until`), so a restart does not clear them.
@@ -117,7 +123,7 @@ Every error has the body `{"status": 404, "error": "Not Found", "message": "..."
 | Status | When |
 |--------|------|
 | 400 | invalid body or query parameter (the message names the field), a rule checked by the service, invalid JSON |
-| 401 | no or wrong username and password |
+| 401 | Login: no or wrong username and password; other calls: no, invalid or expired token; password change: wrong old password |
 | 403 | another user's data |
 | 404 | no such trainee, trainer or training type; unknown path |
 | 405 | method not supported by the path (see the `Allow` header) |

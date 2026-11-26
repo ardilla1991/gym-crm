@@ -3,6 +3,7 @@ package com.epam.training.gym.api.rest.controller;
 import com.epam.training.gym.api.facade.GymFacade;
 import com.epam.training.gym.api.rest.ApiPaths;
 import com.epam.training.gym.api.rest.auth.AccessChecker;
+import com.epam.training.gym.api.rest.auth.JwtService;
 import com.epam.training.gym.api.rest.controller.api.TraineeApiDocs;
 import com.epam.training.gym.api.rest.dto.*;
 import com.epam.training.gym.api.rest.mapper.TraineeMapper;
@@ -26,9 +27,11 @@ import java.util.List;
 public class TraineeController implements TraineeApiDocs {
 
     private final GymFacade facade;
+    private final JwtService jwtService;
 
-    public TraineeController(GymFacade facade) {
+    public TraineeController(GymFacade facade, JwtService jwtService) {
         this.facade = facade;
+        this.jwtService = jwtService;
     }
 
     @Override
@@ -36,7 +39,8 @@ public class TraineeController implements TraineeApiDocs {
     @ResponseStatus(HttpStatus.CREATED)
     public RegistrationResponse register(@Valid @RequestBody TraineeRegistrationRequest request) {
         Trainee created = facade.createTrainee(TraineeMapper.toModel(request));
-        return new RegistrationResponse(created.getUser().getUsername(), created.getUser().getPassword());
+        String username = created.getUser().getUsername();
+        return new RegistrationResponse(username, created.getUser().getPassword(), jwtService.createToken(username));
     }
 
     @Override

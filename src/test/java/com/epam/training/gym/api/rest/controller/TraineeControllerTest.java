@@ -2,6 +2,7 @@ package com.epam.training.gym.api.rest.controller;
 
 import com.epam.training.gym.api.facade.GymFacade;
 import com.epam.training.gym.api.rest.TestPaths;
+import com.epam.training.gym.api.rest.auth.JwtService;
 import com.epam.training.gym.api.rest.dto.RegistrationResponse;
 import com.epam.training.gym.api.rest.dto.TraineeProfileResponse;
 import com.epam.training.gym.api.rest.dto.TrainerSummary;
@@ -61,17 +62,20 @@ public class TraineeControllerTest {
     @Mock
     private GymFacade facade;
 
+    @Mock
+    private JwtService jwtService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new TraineeController(facade))
+        mockMvc = MockMvcBuilders.standaloneSetup(new TraineeController(facade, jwtService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
     @Test
-    void register_returnsCreatedWithUsernameAndPassword() throws Exception {
+    void register_returnsCreatedWithUsernamePasswordAndToken() throws Exception {
         // The facade "saves" the trainee: sets the generated username and password, as the real service does
         when(facade.createTrainee(any())).thenAnswer(invocation -> {
             Trainee trainee = invocation.getArgument(0);
@@ -79,6 +83,7 @@ public class TraineeControllerTest {
             trainee.getUser().setPassword("1234567890");
             return trainee;
         });
+        when(jwtService.createToken("John.Smith")).thenReturn("token-of-john");
 
         String body = mockMvc.perform(post(TestPaths.TRAINEES)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -89,7 +94,7 @@ public class TraineeControllerTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
 
-        assertEquals(new RegistrationResponse("John.Smith", "1234567890"),
+        assertEquals(new RegistrationResponse("John.Smith", "1234567890", "token-of-john"),
                 JSON.readValue(body, RegistrationResponse.class));
 
         // The request JSON reached the facade as an entity

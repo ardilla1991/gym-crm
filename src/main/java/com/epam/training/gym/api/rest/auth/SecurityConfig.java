@@ -2,9 +2,11 @@ package com.epam.training.gym.api.rest.auth;
 
 import com.epam.training.gym.api.rest.ApiPaths;
 import com.epam.training.gym.api.rest.logging.TransactionIdFilter;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -16,9 +18,14 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.util.List;
 
+/**
+ * Two filter chains: Login takes the username and password (HTTP Basic) and returns a token,
+ * every other call needs that token (Bearer).
+ */
 @Configuration
 public class SecurityConfig {
 
@@ -28,21 +35,38 @@ public class SecurityConfig {
     /** Response headers the page may read: the browser hides the others. */
     private static final List<String> CORS_EXPOSED_HEADERS = List.of(TransactionIdFilter.HEADER);
 
+    private final RestAuthenticationEntryPoint basicEntryPoint;
+    private final RestAuthenticationEntryPoint bearerEntryPoint;
+
+    public SecurityConfig(@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
+        this.basicEntryPoint = new RestAuthenticationEntryPoint(exceptionResolver, "Basic realm=\"Gym CRM\"");
+        this.bearerEntryPoint = new RestAuthenticationEntryPoint(exceptionResolver, "Bearer");
+    }
+
+    /** Only GET /api/v1/login itself: the password change under it needs a token like the other calls. */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, RestAuthenticationEntryPoint entryPoint)
-            throws Exception {
-        http
-                .cors(Customizer.withDefaults())
-                // No cookies and no session: every call sends its own credentials, so CSRF does not apply
-                .csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+    @Order(1)
+    public SecurityFilterChain loginFilterChain(HttpSecurity http) throws Exception {
+        stateless(http)
+                .securityMatcher(ApiPaths.LOGIN)
+                .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+                .httpBasic(basic -> basic.authenticationEntryPoint(basicEntryPoint))
+                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(basicEntryPoint));
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
+    public SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
+        stateless(http)
                 .authorizeHttpRequests(requests -> requests
-                        // Only POST is mapped to the registration paths: other methods give 405, not 401
                         .requestMatchers(ApiPaths.TRAINEES, ApiPaths.TRAINERS, ApiPaths.HEALTH).permitAll()
                         .requestMatchers(ApiPaths.API_V1 + "/**").authenticated()
                         .anyRequest().permitAll())
-                .httpBasic(basic -> basic.authenticationEntryPoint(entryPoint))
-                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(entryPoint));
+                .oauth2ResourceServer(resourceServer -> resourceServer
+                        .jwt(Customizer.withDefaults())
+                        .authenticationEntryPoint(bearerEntryPoint))
+                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(bearerEntryPoint));
         return http.build();
     }
 
@@ -63,5 +87,13 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    private static HttpSecurity stateless(HttpSecurity http) throws Exception {
+        return http
+                .cors(Customizer.withDefaults())
+                // Sign-in comes in the Authorization header, not in a cookie, so CSRF does not apply
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
     }
 }

@@ -2,6 +2,7 @@ package com.epam.training.gym.api.rest.controller;
 
 import com.epam.training.gym.api.facade.GymFacade;
 import com.epam.training.gym.api.rest.TestPaths;
+import com.epam.training.gym.api.rest.auth.JwtService;
 import com.epam.training.gym.api.rest.dto.RegistrationResponse;
 import com.epam.training.gym.api.rest.dto.TrainerProfileResponse;
 import com.epam.training.gym.api.rest.exception.GlobalExceptionHandler;
@@ -59,23 +60,27 @@ public class TrainerControllerTest {
     @Mock
     private GymFacade facade;
 
+    @Mock
+    private JwtService jwtService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new TrainerController(facade))
+        mockMvc = MockMvcBuilders.standaloneSetup(new TrainerController(facade, jwtService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
     @Test
-    void register_returnsCreatedWithUsernameAndPassword() throws Exception {
+    void register_returnsCreatedWithUsernamePasswordAndToken() throws Exception {
         when(facade.createTrainer(any())).thenAnswer(invocation -> {
             Trainer trainer = invocation.getArgument(0);
             trainer.getUser().setUsername("Anna.Lee");
             trainer.getUser().setPassword("0987654321");
             return trainer;
         });
+        when(jwtService.createToken("Anna.Lee")).thenReturn("token-of-anna");
 
         String body = mockMvc.perform(post(TestPaths.TRAINERS)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -85,7 +90,7 @@ public class TrainerControllerTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
 
-        assertEquals(new RegistrationResponse("Anna.Lee", "0987654321"),
+        assertEquals(new RegistrationResponse("Anna.Lee", "0987654321", "token-of-anna"),
                 JSON.readValue(body, RegistrationResponse.class));
 
         ArgumentCaptor<Trainer> captor = ArgumentCaptor.forClass(Trainer.class);

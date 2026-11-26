@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class GymApplicationTest {
 
     /** A trainee from data.sql. */
-    private static final String EMILY = TestAuth.basic("Emily.Johnson", "Hq5sW1dF6y");
+    private static final String EMILY_PASSWORD = TestAuth.basic("Emily.Johnson", "Hq5sW1dF6y");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     /** The default of gym.cors.allowed-origins in application.yml. */
     private static final String ALLOWED_ORIGIN = "http://localhost:3000";
@@ -89,9 +89,13 @@ public class GymApplicationTest {
         assertTrue(docs.at("/components/schemas/ApiError/properties").has("message"));
         assertFalse(profile.at("/200").toString().contains("ApiError"));
 
-        // Credentials come from the Authorization header: Login has no username or password query parameters
+        // Login takes the password from the Authorization header, not from query parameters
         JsonNode loginParameters = docs.at("/paths/~1api~1v1~1login/get/parameters");
         assertFalse(loginParameters.toString().contains("password"), loginParameters.toString());
+        assertEquals("basic", docs.at("/components/securitySchemes/basicAuth/scheme").asString());
+        assertEquals("bearer", docs.at("/components/securitySchemes/bearerAuth/scheme").asString());
+        assertTrue(docs.at("/paths/~1api~1v1~1login/get/security").toString().contains("basicAuth"));
+        assertTrue(docs.at("/paths/~1api~1v1~1trainees~1{username}/put/security").toString().contains("bearerAuth"));
 
         // Names are required and limited in the documentation too, not only in the validation
         for (String request : List.of("TraineeRegistrationRequest", "TrainerRegistrationRequest",
@@ -104,11 +108,19 @@ public class GymApplicationTest {
     }
 
     @Test
-    void wrongPassword_invalidBody_returnsUnauthorized() throws Exception {
-        HttpResponse<String> response = send("PUT", TestPaths.TRAINEES + "/Emily.Johnson",
-                TestAuth.basic("Emily.Johnson", "wrong"), "{}");
+    void invalidToken_invalidBody_returnsUnauthorized() throws Exception {
+        HttpResponse<String> response = send("PUT", TestPaths.TRAINEES + "/Emily.Johnson", "Bearer not-a-token", "{}");
 
         assertEquals(401, response.statusCode());
+        assertEquals("Invalid or expired token", JSON.readTree(response.body()).get("message").asString());
+    }
+
+    @Test
+    void passwordOnApiCall_isNotAccepted() throws Exception {
+        HttpResponse<String> response = send("GET", TestPaths.TRAINEES + "/Emily.Johnson", EMILY_PASSWORD, null);
+
+        assertEquals(401, response.statusCode());
+        assertEquals("Bearer", response.headers().firstValue("WWW-Authenticate").orElse(null));
     }
 
     @Test
@@ -116,6 +128,7 @@ public class GymApplicationTest {
         HttpResponse<String> response = send("GET", TestPaths.LOGIN, TestAuth.basic("Jessica.Wilson", "wrong"), null);
 
         assertEquals(401, response.statusCode());
+        assertEquals("Basic realm=\"Gym CRM\"", response.headers().firstValue("WWW-Authenticate").orElse(null));
     }
 
     @Test
@@ -141,17 +154,16 @@ public class GymApplicationTest {
         HttpResponse<String> response = send("GET", TestPaths.TRAINEES + "/Emily.Johnson", null, null);
 
         assertEquals(401, response.statusCode());
-        assertEquals("Basic realm=\"Gym CRM\"", response.headers().firstValue("WWW-Authenticate").orElse(null));
+        assertEquals("Bearer", response.headers().firstValue("WWW-Authenticate").orElse(null));
         assertEquals("Authentication required", JSON.readTree(response.body()).get("message").asString());
     }
 
     @Test
-    void wrongPassword_anotherUsersData_returnsUnauthorizedNotForbidden() throws Exception {
+    void invalidToken_anotherUsersData_returnsUnauthorizedNotForbidden() throws Exception {
         HttpResponse<String> response = send("PUT", TestPaths.TRAINEES + "/Michael.Brown/trainers",
-                TestAuth.basic("David.Miller", "wrong"), "{\"trainerUsernames\": []}");
+                "Bearer not-a-token", "{\"trainerUsernames\": []}");
 
         assertEquals(401, response.statusCode());
-        assertEquals("Invalid username or password", JSON.readTree(response.body()).get("message").asString());
     }
 
     @Test
@@ -162,22 +174,37 @@ public class GymApplicationTest {
     }
 
     @Test
-    void registration_thenLoginAndOwnProfile_succeed() throws Exception {
+    void registrationToken_and_loginToken_openOwnProfile() throws Exception {
         HttpResponse<String> registered = send("POST", TestPaths.TRAINEES, null,
                 "{\"firstName\": \"Full\", \"lastName\": \"Stack\"}");
         assertEquals(201, registered.statusCode());
         JsonNode credentials = JSON.readTree(registered.body());
-
-        HttpResponse<String> login = send("GET", TestPaths.LOGIN,
-                TestAuth.basic(credentials.get("username").asString(), credentials.get("password").asString()), null);
-
-        assertEquals("Full.Stack", credentials.get("username").asString());
-        assertEquals(200, login.statusCode());
+        String username = credentials.get("username").asString();
+        assertEquals("Full.Stack", username);
 
         // The generated username also works in the profile path
-        HttpResponse<String> profile = send("GET", TestPaths.TRAINEES + "/" + credentials.get("username").asString(),
-                TestAuth.basic(credentials.get("username").asString(), credentials.get("password").asString()), null);
-        assertEquals(200, profile.statusCode());
+        HttpResponse<String> withRegistrationToken = send("GET", TestPaths.TRAINEES + "/" + username,
+                "Bearer " + credentials.get("token").asString(), null);
+        HttpResponse<String> withLoginToken = send("GET", TestPaths.TRAINEES + "/" + username,
+                bearer(username, credentials.get("password").asString()), null);
+
+        assertEquals(200, withRegistrationToken.statusCode());
+        assertEquals(200, withLoginToken.statusCode());
+    }
+
+    @Test
+    void changePassword_oldPasswordInBody_newPasswordSignsIn() throws Exception {
+        JsonNode credentials = JSON.readTree(send("POST", TestPaths.TRAINEES, null,
+                "{\"firstName\": \"Pass\", \"lastName\": \"Change\"}").body());
+        String username = credentials.get("username").asString();
+        String oldPassword = credentials.get("password").asString();
+
+        HttpResponse<String> changed = send("PUT", TestPaths.CHANGE_PASSWORD, "Bearer " + credentials.get("token").asString(),
+                "{\"oldPassword\": \"" + oldPassword + "\", \"newPassword\": \"newSecret1\"}");
+
+        assertEquals(200, changed.statusCode());
+        assertEquals(200, send("GET", TestPaths.LOGIN, TestAuth.basic(username, "newSecret1"), null).statusCode());
+        assertEquals(401, send("GET", TestPaths.LOGIN, TestAuth.basic(username, oldPassword), null).statusCode());
     }
 
     @Test
@@ -207,8 +234,8 @@ public class GymApplicationTest {
     @Test
     void repeatedTrainers_returnsBadRequest() throws Exception {
         // Checked by the service: its exception goes through the real exception handler
-        HttpResponse<String> response = send("PUT", TestPaths.TRAINEES + "/Emily.Johnson/trainers", EMILY,
-                "{\"trainerUsernames\": [\"David.Miller\", \"David.Miller\"]}");
+        HttpResponse<String> response = send("PUT", TestPaths.TRAINEES + "/Emily.Johnson/trainers",
+                bearer("Emily.Johnson", "Hq5sW1dF6y"), "{\"trainerUsernames\": [\"David.Miller\", \"David.Miller\"]}");
 
         assertEquals(400, response.statusCode());
         assertTrue(response.body().contains("must not repeat"), response.body());
@@ -240,6 +267,13 @@ public class GymApplicationTest {
         assertEquals(200, response.statusCode());
         assertEquals(ALLOWED_ORIGIN, response.headers().firstValue("Access-Control-Allow-Origin").orElse(null));
         assertTrue(response.headers().firstValue("Access-Control-Expose-Headers").orElse("").contains("X-Transaction-Id"));
+    }
+
+    /** Signs in with the password and returns the Authorization value for the other calls. */
+    private String bearer(String username, String password) throws Exception {
+        HttpResponse<String> login = send("GET", TestPaths.LOGIN, TestAuth.basic(username, password), null);
+        assertEquals(200, login.statusCode(), login.body());
+        return "Bearer " + JSON.readTree(login.body()).get("token").asString();
     }
 
     /** A browser request from a web page of another origin; requestedMethod makes it a preflight request. */

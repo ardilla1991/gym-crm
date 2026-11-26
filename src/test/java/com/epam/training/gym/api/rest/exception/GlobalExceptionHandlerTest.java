@@ -66,7 +66,7 @@ public class GlobalExceptionHandlerTest {
         // A real violation from a real validator: a blank new password
         Set<ConstraintViolation<ChangePasswordRequest>> violations;
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
-            violations = factory.getValidator().validate(new ChangePasswordRequest(" "));
+            violations = factory.getValidator().validate(new ChangePasswordRequest("oldSecret1", " "));
         }
 
         ResponseEntity<ApiError> response = handler.handleConstraintViolation(
