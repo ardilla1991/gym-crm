@@ -3,6 +3,8 @@ package com.epam.training.gym.model;
 import com.epam.training.gym.model.validation.PersonName;
 import lombok.*;
 
+import java.time.Instant;
+
 /** Common data of a trainee or a trainer: name, username, password and status. */
 @Getter
 @Setter
@@ -28,4 +30,10 @@ public class User {
     private String password;
 
     private boolean isActive;
+
+    /** Failed logins in a row; a successful login or a block starts the count again. */
+    private int failedLogins;
+
+    /** The user can not sign in until this moment; null if the user was never blocked. */
+    private Instant blockedUntil;
 }

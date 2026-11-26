@@ -104,6 +104,9 @@ HTTP Basic on every call except registration and the health check. The credentia
 (Spring Security, `SecurityConfig`), so wrong ones give 401 before any 400 or 403.
 Passwords have exactly 10 characters. Basic sends them in plain Base64: fine for this project on HTTP, HTTPS only in production.
 
+Brute force protection: after 3 failed logins in a row the user is blocked for 5 minutes, even with the right password (429).
+The counter and the block are stored in `users` (`failed_logins`, `blocked_until`), so a restart does not clear them.
+
 ## Errors
 
 Every error has the body `{"status": 404, "error": "Not Found", "message": "..."}`.
@@ -117,6 +120,7 @@ Every error has the body `{"status": 404, "error": "Not Found", "message": "..."
 | 405 | method not supported by the path (see the `Allow` header) |
 | 409 | the profile already has this active status; training with an inactive trainer; the same username registered at the same moment |
 | 415 | no `Content-Type: application/json` |
+| 429 | the user is blocked after too many failed logins |
 | 500 | unexpected error, details only in the log |
 
 ## Logging

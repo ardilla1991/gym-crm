@@ -72,4 +72,13 @@ public class UserDaoImpl implements UserDao {
         entityManager.find(UserEntity.class, user.getId()).setActive(user.isActive());
         log.debug("User active status updated: id={}, active={}", user.getId(), user.isActive());
     }
+
+    @Override
+    public void updateLoginAttempts(User user) {
+        UserEntity entity = entityManager.find(UserEntity.class, user.getId());
+        entity.setFailedLogins(user.getFailedLogins());
+        entity.setBlockedUntil(user.getBlockedUntil());
+        log.debug("User login attempts updated: id={}, failedLogins={}, blockedUntil={}",
+                user.getId(), user.getFailedLogins(), user.getBlockedUntil());
+    }
 }

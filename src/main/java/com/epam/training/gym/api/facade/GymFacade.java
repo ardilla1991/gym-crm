@@ -105,6 +105,18 @@ public class GymFacade {
         userService.changePassword(credentials, newPassword);
     }
 
+    public boolean isUserBlocked(String username) {
+        return userService.isBlocked(username);
+    }
+
+    public void loginFailed(String username) {
+        userService.loginFailed(username);
+    }
+
+    public void loginSucceeded(String username) {
+        userService.loginSucceeded(username);
+    }
+
     /** Get Training types. */
     public List<TrainingType> getTrainingTypes() {
         return trainingService.getTrainingTypes();

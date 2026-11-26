@@ -12,4 +12,12 @@ public interface UserService {
      *         if the new password is blank or does not contain exactly 10 characters
      */
     void changePassword(Credentials credentials, String newPassword);
+
+    boolean isBlocked(String username);
+
+    /** The MAX_FAILED_LOGINS-th failed login in a row blocks the user; an unknown username is ignored. */
+    void loginFailed(String username);
+
+    /** Starts the failed logins count again. */
+    void loginSucceeded(String username);
 }

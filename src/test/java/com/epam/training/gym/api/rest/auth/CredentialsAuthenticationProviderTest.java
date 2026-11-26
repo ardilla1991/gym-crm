@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
@@ -39,6 +40,8 @@ public class CredentialsAuthenticationProviderTest {
         assertTrue(result.isAuthenticated());
         assertEquals("Emily.Johnson", result.getName());
         assertNull(result.getCredentials());
+        verify(facade).loginSucceeded("Emily.Johnson");
+        verify(facade, never()).loginFailed(any());
         verify(gymMetrics, never()).authenticationFailed();
     }
 
@@ -59,7 +62,22 @@ public class CredentialsAuthenticationProviderTest {
                 () -> provider.authenticate(signIn("Emily.Johnson", "secret")));
 
         assertEquals("Invalid username or password", e.getMessage());
+        verify(facade).loginFailed("Emily.Johnson");
+        verify(facade, never()).loginSucceeded(any());
         verify(gymMetrics).authenticationFailed();
+    }
+
+    @Test
+    void blockedUser_isRefusedWithoutPasswordCheck() {
+        when(facade.isUserBlocked("Emily.Johnson")).thenReturn(true);
+
+        LockedException e = assertThrows(LockedException.class,
+                () -> provider.authenticate(signIn("Emily.Johnson", "secret")));
+
+        assertEquals("User is blocked for 5 minutes after 3 failed logins", e.getMessage());
+        verify(facade, never()).matchTraineeCredentials(any());
+        verify(facade, never()).loginFailed(any());
+        verify(gymMetrics, never()).authenticationFailed();
     }
 
     @Test

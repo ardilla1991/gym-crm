@@ -2,6 +2,7 @@ package com.epam.training.gym.service.impl;
 
 import com.epam.training.gym.model.User;
 import com.epam.training.gym.model.auth.Credentials;
+import com.epam.training.gym.model.auth.LoginPolicy;
 import com.epam.training.gym.model.auth.PasswordPolicy;
 import com.epam.training.gym.persistence.dao.UserDao;
 import com.epam.training.gym.service.UserService;
@@ -13,6 +14,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+
 @Service
 public class UserServiceImpl implements UserService {
 
@@ -20,6 +23,7 @@ public class UserServiceImpl implements UserService {
 
     private UserAuthenticator userAuthenticator;
     private UserDao userDao;
+    private Clock clock;
 
     @Autowired
     public void setUserAuthenticator(UserAuthenticator userAuthenticator) {
@@ -29,6 +33,11 @@ public class UserServiceImpl implements UserService {
     @Autowired
     public void setUserDao(UserDao userDao) {
         this.userDao = userDao;
+    }
+
+    @Autowired
+    public void setClock(Clock clock) {
+        this.clock = clock;
     }
 
     @Override
@@ -48,4 +57,43 @@ public class UserServiceImpl implements UserService {
         log.info("Password changed: username={}", credentials.username());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isBlocked(String username) {
+        return userDao.findByUsername(username)
+                .map(User::getBlockedUntil)
+                .filter(blockedUntil -> blockedUntil.isAfter(clock.instant()))
+                .isPresent();
+    }
+
+    @Override
+    @Transactional
+    public void loginFailed(String username) {
+        userDao.findByUsername(username).ifPresent(user -> {
+            int failedLogins = user.getFailedLogins() + 1;
+            if (failedLogins < LoginPolicy.MAX_FAILED_LOGINS) {
+                user.setFailedLogins(failedLogins);
+            } else {
+                // After the block the user gets all attempts again
+                user.setFailedLogins(0);
+                user.setBlockedUntil(clock.instant().plus(LoginPolicy.BLOCK_DURATION));
+                log.warn("User blocked after {} failed logins: username={}, until={}",
+                        failedLogins, username, user.getBlockedUntil());
+            }
+            userDao.updateLoginAttempts(user);
+        });
+    }
+
+    @Override
+    @Transactional
+    public void loginSucceeded(String username) {
+        // Called on every signed-in request: no write when there is nothing to clear
+        userDao.findByUsername(username)
+                .filter(user -> user.getFailedLogins() > 0 || user.getBlockedUntil() != null)
+                .ifPresent(user -> {
+                    user.setFailedLogins(0);
+                    user.setBlockedUntil(null);
+                    userDao.updateLoginAttempts(user);
+                });
+    }
 }

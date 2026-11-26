@@ -20,6 +20,8 @@ public final class UserEntityMapper {
                 .lastName(entity.getLastName())
                 .username(entity.getUsername())
                 .isActive(entity.isActive())
+                .failedLogins(entity.getFailedLogins())
+                .blockedUntil(entity.getBlockedUntil())
                 .build();
     }
 

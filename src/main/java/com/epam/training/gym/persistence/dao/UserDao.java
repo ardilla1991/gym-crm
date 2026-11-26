@@ -20,4 +20,7 @@ public interface UserDao {
 
     /** Saves the user's isActive value. */
     void updateActive(User user);
+
+    /** Saves the user's failedLogins and blockedUntil values. */
+    void updateLoginAttempts(User user);
 }

@@ -204,4 +204,25 @@ public class GymFacadeTest {
 
         assertSame(types, facade.getTrainingTypes());
     }
+
+    @Test
+    void isUserBlocked_returnsServiceResult() {
+        when(userService.isBlocked(USERNAME)).thenReturn(true);
+
+        assertTrue(facade.isUserBlocked(USERNAME));
+    }
+
+    @Test
+    void loginFailed_delegatesToService() {
+        facade.loginFailed(USERNAME);
+
+        verify(userService).loginFailed(USERNAME);
+    }
+
+    @Test
+    void loginSucceeded_delegatesToService() {
+        facade.loginSucceeded(USERNAME);
+
+        verify(userService).loginSucceeded(USERNAME);
+    }
 }

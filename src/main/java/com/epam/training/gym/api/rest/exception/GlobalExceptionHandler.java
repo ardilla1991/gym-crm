@@ -44,6 +44,11 @@ public class GlobalExceptionHandler {
         return respond(HttpStatus.FORBIDDEN, e.getMessage());
     }
 
+    @ExceptionHandler(UserBlockedException.class)
+    public ResponseEntity<ApiError> handleUserBlocked(UserBlockedException e) {
+        return respond(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
+    }
+
     /** The request conflicts with the current state, for example activating an active profile. */
     @ExceptionHandler(InvalidStateException.class)
     public ResponseEntity<ApiError> handleInvalidState(InvalidStateException e) {

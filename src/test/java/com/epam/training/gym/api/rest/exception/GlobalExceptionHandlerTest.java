@@ -96,4 +96,11 @@ public class GlobalExceptionHandlerTest {
         assertFalse(response.getBody().message().contains("USERS"), response.getBody().message());
     }
 
+    @Test
+    void handleUserBlocked_returnsTooManyRequestsWithMessage() {
+        ResponseEntity<ApiError> response = handler.handleUserBlocked(new UserBlockedException("User is blocked"));
+
+        assertEquals(new ApiError(429, "Too Many Requests", "User is blocked"), response.getBody());
+    }
+
 }

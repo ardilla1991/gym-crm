@@ -2,6 +2,7 @@ package com.epam.training.gym;
 
 import com.epam.training.gym.api.rest.TestPaths;
 import com.epam.training.gym.api.rest.auth.TestAuth;
+import com.epam.training.gym.model.auth.LoginPolicy;
 import com.epam.training.gym.model.validation.FieldLimits;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -110,9 +111,27 @@ public class GymApplicationTest {
 
     @Test
     void login_wrongPassword_returnsUnauthorized() throws Exception {
-        HttpResponse<String> response = send("GET", TestPaths.LOGIN, TestAuth.basic("Emily.Johnson", "wrong"), null);
+        HttpResponse<String> response = send("GET", TestPaths.LOGIN, TestAuth.basic("Jessica.Wilson", "wrong"), null);
 
         assertEquals(401, response.statusCode());
+    }
+
+    @Test
+    void failedLogins_blockTheUserEvenWithTheRightPassword() throws Exception {
+        HttpResponse<String> registered = send("POST", TestPaths.TRAINEES, null,
+                "{\"firstName\": \"Brute\", \"lastName\": \"Force\"}");
+        JsonNode credentials = JSON.readTree(registered.body());
+        String username = credentials.get("username").asString();
+        for (int i = 0; i < LoginPolicy.MAX_FAILED_LOGINS; i++) {
+            assertEquals(401, send("GET", TestPaths.LOGIN, TestAuth.basic(username, "wrongPass1"), null).statusCode());
+        }
+
+        HttpResponse<String> rightPassword = send("GET", TestPaths.LOGIN,
+                TestAuth.basic(username, credentials.get("password").asString()), null);
+
+        assertEquals(429, rightPassword.statusCode());
+        assertEquals("User is blocked for 5 minutes after 3 failed logins",
+                JSON.readTree(rightPassword.body()).get("message").asString());
     }
 
     @Test
@@ -127,7 +146,7 @@ public class GymApplicationTest {
     @Test
     void wrongPassword_anotherUsersData_returnsUnauthorizedNotForbidden() throws Exception {
         HttpResponse<String> response = send("PUT", TestPaths.TRAINEES + "/Michael.Brown/trainers",
-                TestAuth.basic("Emily.Johnson", "wrong"), "{\"trainerUsernames\": []}");
+                TestAuth.basic("David.Miller", "wrong"), "{\"trainerUsernames\": []}");
 
         assertEquals(401, response.statusCode());
         assertEquals("Invalid username or password", JSON.readTree(response.body()).get("message").asString());
