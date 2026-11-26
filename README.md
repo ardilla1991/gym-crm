@@ -107,6 +107,9 @@ Passwords have exactly 10 characters. Basic sends them in plain Base64: fine for
 Brute force protection: after 3 failed logins in a row the user is blocked for 5 minutes, even with the right password (429).
 The counter and the block are stored in `users` (`failed_logins`, `blocked_until`), so a restart does not clear them.
 
+CORS: web pages from the origins in `gym.cors.allowed-origins` may call `/api/v1` from a browser.
+Default `http://localhost:3000`; set others with the `CORS_ALLOWED_ORIGINS` environment variable (comma-separated).
+
 ## Errors
 
 Every error has the body `{"status": 404, "error": "Not Found", "message": "..."}`.

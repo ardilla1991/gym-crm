@@ -32,6 +32,8 @@ public class GymApplicationTest {
     /** A trainee from data.sql. */
     private static final String EMILY = TestAuth.basic("Emily.Johnson", "Hq5sW1dF6y");
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    /** The default of gym.cors.allowed-origins in application.yml. */
+    private static final String ALLOWED_ORIGIN = "http://localhost:3000";
 
     @LocalServerPort
     private int port;
@@ -210,6 +212,46 @@ public class GymApplicationTest {
 
         assertEquals(400, response.statusCode());
         assertTrue(response.body().contains("must not repeat"), response.body());
+    }
+
+    @Test
+    void cors_preflightFromAllowedOrigin_isAllowed() throws Exception {
+        HttpResponse<String> response = sendFromOrigin("OPTIONS", TestPaths.TRAINEES + "/Emily.Johnson",
+                ALLOWED_ORIGIN, "PUT");
+
+        assertEquals(200, response.statusCode());
+        assertEquals(ALLOWED_ORIGIN, response.headers().firstValue("Access-Control-Allow-Origin").orElse(null));
+        assertTrue(response.headers().firstValue("Access-Control-Allow-Methods").orElse("").contains("PUT"));
+    }
+
+    @Test
+    void cors_preflightFromAnotherOrigin_isRejected() throws Exception {
+        HttpResponse<String> response = sendFromOrigin("OPTIONS", TestPaths.TRAINEES + "/Emily.Johnson",
+                "http://other.example", "PUT");
+
+        assertEquals(403, response.statusCode());
+        assertTrue(response.headers().firstValue("Access-Control-Allow-Origin").isEmpty());
+    }
+
+    @Test
+    void cors_requestFromAllowedOrigin_exposesTransactionId() throws Exception {
+        HttpResponse<String> response = sendFromOrigin("GET", TestPaths.HEALTH, ALLOWED_ORIGIN, null);
+
+        assertEquals(200, response.statusCode());
+        assertEquals(ALLOWED_ORIGIN, response.headers().firstValue("Access-Control-Allow-Origin").orElse(null));
+        assertTrue(response.headers().firstValue("Access-Control-Expose-Headers").orElse("").contains("X-Transaction-Id"));
+    }
+
+    /** A browser request from a web page of another origin; requestedMethod makes it a preflight request. */
+    private HttpResponse<String> sendFromOrigin(String method, String path, String origin, String requestedMethod)
+            throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .method(method, HttpRequest.BodyPublishers.noBody())
+                .header("Origin", origin);
+        if (requestedMethod != null) {
+            request.header("Access-Control-Request-Method", requestedMethod);
+        }
+        return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     /** Sends a request to the running application; authorization and body may be null. */

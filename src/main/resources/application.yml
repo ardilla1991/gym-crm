@@ -17,3 +17,7 @@ management:
   endpoint:
     health:
       show-details: always
+gym:
+  cors:
+    # Web pages from these origins (comma-separated) may call the API from a browser
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
