@@ -5,6 +5,7 @@ import com.epam.training.gym.persistence.dao.UserDao;
 import com.epam.training.gym.persistence.entity.UserEntity;
 import com.epam.training.gym.persistence.mapper.UserEntityMapper;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,6 +57,17 @@ public class UserDaoImpl implements UserDao {
         return entityManager
                 .createQuery("SELECT u FROM User u WHERE u.username = :username", UserEntity.class)
                 .setParameter("username", username)
+                .getResultStream()
+                .findFirst()
+                .map(UserEntityMapper::toModel);
+    }
+
+    @Override
+    public Optional<User> findByUsernameForUpdate(String username) {
+        return entityManager
+                .createQuery("SELECT u FROM User u WHERE u.username = :username", UserEntity.class)
+                .setParameter("username", username)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
                 .getResultStream()
                 .findFirst()
                 .map(UserEntityMapper::toModel);

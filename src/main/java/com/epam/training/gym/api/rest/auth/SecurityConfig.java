@@ -8,6 +8,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -15,6 +17,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -24,7 +28,7 @@ import java.util.List;
 
 /**
  * Two filter chains: Login takes the username and password (HTTP Basic) and returns a token,
- * every other call needs that token (Bearer).
+ * the other /api/v1 calls except registration and the health check need that token (Bearer).
  */
 @Configuration
 public class SecurityConfig {
@@ -43,7 +47,7 @@ public class SecurityConfig {
         this.bearerEntryPoint = new RestAuthenticationEntryPoint(exceptionResolver, "Bearer");
     }
 
-    /** Only GET /api/v1/login itself: the password change under it needs a token like the other calls. */
+    /** Only /api/v1/login itself: the password change under it needs a token like the other calls. */
     @Bean
     @Order(1)
     public SecurityFilterChain loginFilterChain(HttpSecurity http) throws Exception {
@@ -57,15 +61,21 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
-    public SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain apiFilterChain(HttpSecurity http, TokenRevokingLogoutHandler logoutHandler)
+            throws Exception {
         stateless(http)
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers(ApiPaths.TRAINEES, ApiPaths.TRAINERS, ApiPaths.HEALTH).permitAll()
+                        .requestMatchers(HttpMethod.POST, ApiPaths.TRAINEES, ApiPaths.TRAINERS).permitAll()
+                        .requestMatchers(ApiPaths.HEALTH).permitAll()
                         .requestMatchers(ApiPaths.API_V1 + "/**").authenticated()
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(Customizer.withDefaults())
                         .authenticationEntryPoint(bearerEntryPoint))
+                .logout(logout -> logout
+                        .logoutRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, ApiPaths.LOGOUT))
+                        .addLogoutHandler(logoutHandler)
+                        .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(bearerEntryPoint));
         return http.build();
     }

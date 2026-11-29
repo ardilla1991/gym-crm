@@ -114,14 +114,14 @@ public class TraineeServiceImpl extends AbstractProfileService<Trainee>
     @Override
     @Transactional
     public void delete(String username) {
-        traineeDao.delete(getOwnProfile(username));
+        traineeDao.delete(getRequiredProfile(username));
         log.info("Trainee deleted: username={}", username);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Training> getTrainings(String username, TraineeTrainingCriteria criteria) {
-        getOwnProfile(username);
+        getRequiredProfile(username);
         TraineeTrainingCriteria filters = criteria != null ? criteria : TraineeTrainingCriteria.builder().build();
         TrainingPeriodValidator.validate(filters.fromDate(), filters.toDate());
         List<Training> trainings = trainingDao.findTraineeTrainings(username, filters);
@@ -133,7 +133,7 @@ public class TraineeServiceImpl extends AbstractProfileService<Trainee>
     @Override
     @Transactional(readOnly = true)
     public List<Trainer> getUnassignedTrainers(String username) {
-        getOwnProfile(username);
+        getRequiredProfile(username);
         List<Trainer> trainers = trainerDao.findActiveNotAssignedToTrainee(username);
         log.info("Unassigned trainers found: username={}, count={}", username, trainers.size());
 
@@ -143,7 +143,7 @@ public class TraineeServiceImpl extends AbstractProfileService<Trainee>
     @Override
     @Transactional
     public List<Trainer> updateTrainers(String username, List<String> trainerUsernames) {
-        Trainee trainee = getOwnProfile(username);
+        Trainee trainee = getRequiredProfile(username);
 
         Set<String> requested = validTrainerUsernames(trainerUsernames);
         List<Trainer> trainers = trainerDao.findByUsernames(requested);

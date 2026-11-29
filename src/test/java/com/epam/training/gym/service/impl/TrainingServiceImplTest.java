@@ -103,7 +103,7 @@ public class TrainingServiceImplTest {
 
     @Test
     void addTraining_notATrainee_savesNothing() {
-        when(traineeService.getOwnProfile(TRAINEE_USERNAME))
+        when(traineeService.getRequiredProfile(TRAINEE_USERNAME))
                 .thenThrow(new EntityNotFoundException("Trainee", TRAINEE_USERNAME));
 
         assertThrows(EntityNotFoundException.class,
@@ -116,7 +116,7 @@ public class TrainingServiceImplTest {
 
     @Test
     void addTraining_unknownTrainer_savesNothing() {
-        when(traineeService.getOwnProfile(TRAINEE_USERNAME)).thenReturn(trainee);
+        when(traineeService.getRequiredProfile(TRAINEE_USERNAME)).thenReturn(trainee);
         when(trainerDao.findByUsername(TRAINER_USERNAME)).thenReturn(Optional.empty());
 
         assertThrows(EntityNotFoundException.class,
@@ -128,7 +128,7 @@ public class TrainingServiceImplTest {
     @Test
     void addTraining_inactiveTrainer_savesNothing() {
         trainer.getUser().setActive(false);
-        when(traineeService.getOwnProfile(TRAINEE_USERNAME)).thenReturn(trainee);
+        when(traineeService.getRequiredProfile(TRAINEE_USERNAME)).thenReturn(trainee);
         when(trainerDao.findByUsername(TRAINER_USERNAME)).thenReturn(Optional.of(trainer));
 
         assertThrows(InvalidStateException.class,
@@ -159,7 +159,7 @@ public class TrainingServiceImplTest {
     }
 
     private void stubTraineeAndTrainer() {
-        when(traineeService.getOwnProfile(TRAINEE_USERNAME)).thenReturn(trainee);
+        when(traineeService.getRequiredProfile(TRAINEE_USERNAME)).thenReturn(trainee);
         when(trainerDao.findByUsername(TRAINER_USERNAME)).thenReturn(Optional.of(trainer));
     }
 

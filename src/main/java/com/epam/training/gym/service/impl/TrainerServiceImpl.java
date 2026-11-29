@@ -112,7 +112,7 @@ public class TrainerServiceImpl extends AbstractProfileService<Trainer>
     @Override
     @Transactional(readOnly = true)
     public List<Training> getTrainings(String username, TrainerTrainingCriteria criteria) {
-        getOwnProfile(username);
+        getRequiredProfile(username);
         TrainerTrainingCriteria filters = criteria != null ? criteria : TrainerTrainingCriteria.builder().build();
         TrainingPeriodValidator.validate(filters.fromDate(), filters.toDate());
         List<Training> trainings = trainingDao.findTrainerTrainings(username, filters);

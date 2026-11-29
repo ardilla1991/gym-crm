@@ -127,31 +127,32 @@ public class TrainerServiceImplTest {
 
     @Test
     void matchCredentials_wrongPassword_returnsFalse() {
-        assertFalse(trainerService.matchCredentials(WRONG_PASSWORD_CREDENTIALS));
+        ownProfile(true);
 
-        verify(trainerDao, never()).findByUsername(any());
+        assertFalse(trainerService.matchCredentials(WRONG_PASSWORD_CREDENTIALS));
     }
 
     @Test
-    void matchCredentials_traineeCredentials_returnsFalse() {
-        when(userAuthenticator.matches(VALID_CREDENTIALS)).thenReturn(true);
+    void matchCredentials_traineeCredentials_returnsFalseWithoutPasswordCheck() {
         when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
         assertFalse(trainerService.matchCredentials(VALID_CREDENTIALS));
+
+        verify(userAuthenticator, never()).matches(any());
     }
 
-    // ---------- getOwnProfile ----------
+    // ---------- getRequiredProfile ----------
 
     @Test
-    void getOwnProfile_trainer_returnsProfile() {
+    void getRequiredProfile_trainer_returnsProfile() {
         Trainer trainer = ownProfile(true);
 
-        assertSame(trainer, trainerService.getOwnProfile(USERNAME));
+        assertSame(trainer, trainerService.getRequiredProfile(USERNAME));
     }
 
     @Test
-    void getOwnProfile_notATrainer_throwsNotFound() {
-        assertThrows(EntityNotFoundException.class, () -> trainerService.getOwnProfile(USERNAME));
+    void getRequiredProfile_notATrainer_throwsNotFound() {
+        assertThrows(EntityNotFoundException.class, () -> trainerService.getRequiredProfile(USERNAME));
     }
 
     // ---------- changeActiveStatus ----------

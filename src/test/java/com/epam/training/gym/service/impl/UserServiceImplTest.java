@@ -85,6 +85,18 @@ public class UserServiceImplTest {
         assertThrows(AuthenticationException.class, () -> userService.changePassword(CREDENTIALS, newPassword));
     }
 
+    @Test
+    void findId_knownUser_returnsId() {
+        when(userDao.findByUsername(USERNAME)).thenReturn(Optional.of(User.builder().id(7L).username(USERNAME).build()));
+
+        assertEquals(Optional.of(7L), userService.findId(USERNAME));
+    }
+
+    @Test
+    void findId_unknownUser_empty() {
+        assertEquals(Optional.empty(), userService.findId("No.Body"));
+    }
+
     // ---------- brute force protection ----------
 
     @Test
@@ -115,7 +127,7 @@ public class UserServiceImplTest {
 
     @Test
     void loginFailed_beforeTheLimit_countsWithoutBlocking() {
-        User user = stubUser(LoginPolicy.MAX_FAILED_LOGINS - 2, null);
+        User user = stubLockedUser(LoginPolicy.MAX_FAILED_LOGINS - 2, null);
 
         userService.loginFailed(USERNAME);
 
@@ -126,7 +138,7 @@ public class UserServiceImplTest {
 
     @Test
     void loginFailed_lastAllowedFailure_blocksAndStartsTheCountAgain() {
-        User user = stubUser(LoginPolicy.MAX_FAILED_LOGINS - 1, null);
+        User user = stubLockedUser(LoginPolicy.MAX_FAILED_LOGINS - 1, null);
 
         userService.loginFailed(USERNAME);
 
@@ -163,9 +175,19 @@ public class UserServiceImplTest {
     }
 
     private User stubUser(int failedLogins, Instant blockedUntil) {
-        User user = User.builder().id(1L).username(USERNAME).failedLogins(failedLogins).blockedUntil(blockedUntil).build();
+        User user = user(failedLogins, blockedUntil);
         when(userDao.findByUsername(USERNAME)).thenReturn(Optional.of(user));
         return user;
+    }
+
+    private User stubLockedUser(int failedLogins, Instant blockedUntil) {
+        User user = user(failedLogins, blockedUntil);
+        when(userDao.findByUsernameForUpdate(USERNAME)).thenReturn(Optional.of(user));
+        return user;
+    }
+
+    private static User user(int failedLogins, Instant blockedUntil) {
+        return User.builder().id(1L).username(USERNAME).failedLogins(failedLogins).blockedUntil(blockedUntil).build();
     }
 
 }

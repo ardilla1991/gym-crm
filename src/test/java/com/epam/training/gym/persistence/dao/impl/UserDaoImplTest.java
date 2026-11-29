@@ -90,6 +90,15 @@ public class UserDaoImplTest {
     }
 
     @Test
+    void findByUsernameForUpdate_existing_returnsUser() {
+        entityManager.persist(newUser("John", "Smith", "John.Smith"));
+        flushAndClear();
+
+        assertEquals("John", userDao.findByUsernameForUpdate("John.Smith").orElseThrow().getFirstName());
+        assertTrue(userDao.findByUsernameForUpdate("No.Body").isEmpty());
+    }
+
+    @Test
     void updatePassword_savesNewPassword() {
         UserEntity user = newUser("John", "Smith", "John.Smith");
         entityManager.persist(user);

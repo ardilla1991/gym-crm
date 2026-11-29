@@ -118,6 +118,26 @@ public class RequestLoggingFilterTest {
     }
 
     @Test
+    void forLog_masksAddressAndDateOfBirth() {
+        assertEquals("{\"firstName\":\"Anna\",\"dateOfBirth\":\"***\",\"address\":\"***\"}",
+                RequestLoggingFilter.forLog("{\"firstName\":\"Anna\",\"dateOfBirth\":\"1990-05-12\",\"address\":\"5 Main St\"}"
+                        .getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void forLog_valueWithEscapedQuotes_isMaskedWhole() {
+        assertEquals("{\"address\":\"***\",\"firstName\":\"Anna\"}",
+                RequestLoggingFilter.forLog("{\"address\":\"Street \\\"PRIVATE\\\" 5\",\"firstName\":\"Anna\"}"
+                        .getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void forLog_valueCutOffWithoutClosingQuote_isMasked() {
+        assertEquals("{\"address\":\"***\"",
+                RequestLoggingFilter.forLog("{\"address\":\"Street PRIVATE".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
     void forLog_lineBreaks_becomeSpaces() {
         assertEquals("{ \"a\": 1 }", RequestLoggingFilter.forLog("{\n\"a\": 1\r\n}".getBytes(StandardCharsets.UTF_8)));
     }

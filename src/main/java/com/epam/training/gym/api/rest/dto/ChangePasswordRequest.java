@@ -4,7 +4,7 @@ import com.epam.training.gym.model.auth.PasswordPolicy;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/** Change Login: the username comes from the token. */
+/** The username comes from the token, not from the body. */
 public record ChangePasswordRequest(
         @NotBlank
         String oldPassword,

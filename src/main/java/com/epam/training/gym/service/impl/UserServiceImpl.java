@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.util.Optional;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -59,6 +60,12 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<Long> findId(String username) {
+        return userDao.findByUsername(username).map(User::getId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean isBlocked(String username) {
         return userDao.findByUsername(username)
                 .map(User::getBlockedUntil)
@@ -69,7 +76,8 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void loginFailed(String username) {
-        userDao.findByUsername(username).ifPresent(user -> {
+        // The row lock makes parallel failed logins count one after another
+        userDao.findByUsernameForUpdate(username).ifPresent(user -> {
             int failedLogins = user.getFailedLogins() + 1;
             if (failedLogins < LoginPolicy.MAX_FAILED_LOGINS) {
                 user.setFailedLogins(failedLogins);

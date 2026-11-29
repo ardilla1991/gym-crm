@@ -14,7 +14,7 @@ public interface AccountService<T extends UserProfile>  {
     boolean matchCredentials(Credentials credentials);
 
     /** @throws com.epam.training.gym.service.exception.EntityNotFoundException if the user has no profile of this kind */
-    T getOwnProfile(String username);
+    T getRequiredProfile(String username);
 
     /**
      * Any signed-in user, trainee or trainer, may read a profile by username.

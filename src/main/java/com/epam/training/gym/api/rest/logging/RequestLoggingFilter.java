@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 
 /**
  * Logs two lines per call under /api/v1: "started" and "completed" with status, duration and bodies.
- * Passwords and tokens are masked; 4xx are logged as WARN, 5xx as ERROR.
+ * Passwords, tokens and personal data are masked; 4xx are logged as WARN, 5xx as ERROR.
  */
 public class RequestLoggingFilter extends HttpFilter {
 
@@ -30,9 +30,12 @@ public class RequestLoggingFilter extends HttpFilter {
 
     static final int MAX_LOGGED_BODY = 1000;
 
-    /** "password", "oldPassword", "newPassword" and "token" in a JSON body. */
-    private static final Pattern SECRET_FIELD =
-            Pattern.compile("(\"(?:password|oldPassword|newPassword|token)\"\\s*:\\s*)\"[^\"]*\"");
+    /**
+     * Passwords, the token and personal data (address, date of birth) in a JSON body.
+     * The value may hold escaped quotes and may be cut off at MAX_LOGGED_BODY without its closing quote.
+     */
+    private static final Pattern SENSITIVE_FIELD = Pattern.compile(
+            "(\"(?:password|oldPassword|newPassword|token|address|dateOfBirth)\"\\s*:\\s*)\"(?:\\\\.|[^\"\\\\])*+(?:\"|\\\\?$)");
 
     @Override
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -85,13 +88,13 @@ public class RequestLoggingFilter extends HttpFilter {
         return request.getMethod() + " " + request.getRequestURI() + query;
     }
 
-    /** A body as one safe log line: passwords and tokens masked, line breaks removed, cut if too long. */
+    /** A body as one safe log line: sensitive fields masked, line breaks removed, cut if too long. */
     static String forLog(byte[] body) {
         if (body.length == 0) {
             return "-";
         }
         String text = new String(body, StandardCharsets.UTF_8).replaceAll("[\\r\\n]+", " ");
-        String masked = SECRET_FIELD.matcher(text).replaceAll("$1\"***\"");
+        String masked = SENSITIVE_FIELD.matcher(text).replaceAll("$1\"***\"");
         return masked.length() > MAX_LOGGED_BODY ? masked.substring(0, MAX_LOGGED_BODY) + "..." : masked;
     }
 

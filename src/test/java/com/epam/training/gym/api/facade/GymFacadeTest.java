@@ -4,6 +4,7 @@ import com.epam.training.gym.model.*;
 import com.epam.training.gym.model.auth.Credentials;
 import com.epam.training.gym.model.criteria.TraineeTrainingCriteria;
 import com.epam.training.gym.model.criteria.TrainerTrainingCriteria;
+import com.epam.training.gym.service.TokenRevocationService;
 import com.epam.training.gym.service.TraineeService;
 import com.epam.training.gym.service.TrainerService;
 import com.epam.training.gym.service.TrainingService;
@@ -14,7 +15,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.verify;
@@ -43,11 +46,14 @@ public class GymFacadeTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private TokenRevocationService tokenRevocationService;
+
     private GymFacade facade;
 
     @BeforeEach
     void setUp() {
-        facade = new GymFacade(traineeService, trainerService, trainingService, userService);
+        facade = new GymFacade(traineeService, trainerService, trainingService, userService, tokenRevocationService);
     }
 
     // ---------- Trainee ----------
@@ -224,5 +230,28 @@ public class GymFacadeTest {
         facade.loginSucceeded(USERNAME);
 
         verify(userService).loginSucceeded(USERNAME);
+    }
+
+    @Test
+    void revokeToken_delegatesToService() {
+        Instant expiresAt = Instant.parse("2026-11-26T11:00:00Z");
+
+        facade.revokeToken(USERNAME, "token-id", expiresAt);
+
+        verify(tokenRevocationService).revoke(USERNAME, "token-id", expiresAt);
+    }
+
+    @Test
+    void isTokenRevoked_returnsServiceResult() {
+        when(tokenRevocationService.isRevoked("token-id")).thenReturn(true);
+
+        assertTrue(facade.isTokenRevoked("token-id"));
+    }
+
+    @Test
+    void findUserId_returnsServiceResult() {
+        when(userService.findId(USERNAME)).thenReturn(Optional.of(7L));
+
+        assertEquals(Optional.of(7L), facade.findUserId(USERNAME));
     }
 }

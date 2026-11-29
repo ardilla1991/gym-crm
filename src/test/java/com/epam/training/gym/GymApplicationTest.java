@@ -16,6 +16,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,7 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Starts the whole application once on a free port and calls it over HTTP: no mocks, H2 with data.sql.
- * The tests only add new users and never change the existing ones, so their order does not matter.
+ * The tests add new users and change the existing ones only below the block limit
+ * (one failed login of Jessica.Wilson), so their order does not matter.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -137,7 +140,7 @@ public class GymApplicationTest {
                 "{\"firstName\": \"Brute\", \"lastName\": \"Force\"}");
         JsonNode credentials = JSON.readTree(registered.body());
         String username = credentials.get("username").asString();
-        for (int i = 0; i < LoginPolicy.MAX_FAILED_LOGINS; i++) {
+        for (int i = 0; i < 3; i++) {
             assertEquals(401, send("GET", TestPaths.LOGIN, TestAuth.basic(username, "wrongPass1"), null).statusCode());
         }
 
@@ -147,6 +150,27 @@ public class GymApplicationTest {
         assertEquals(429, rightPassword.statusCode());
         assertEquals("User is blocked for 5 minutes after 3 failed logins",
                 JSON.readTree(rightPassword.body()).get("message").asString());
+    }
+
+    @Test
+    void parallelFailedLogins_blockTheUser() throws Exception {
+        HttpResponse<String> registered = send("POST", TestPaths.TRAINEES, null,
+                "{\"firstName\": \"Parallel\", \"lastName\": \"Logins\"}");
+        JsonNode credentials = JSON.readTree(registered.body());
+        String username = credentials.get("username").asString();
+        HttpRequest wrongLogin = HttpRequest.newBuilder(URI.create("http://localhost:" + port + TestPaths.LOGIN))
+                .header("Authorization", TestAuth.basic(username, "wrongPass1"))
+                .build();
+        HttpClient client = HttpClient.newHttpClient();
+
+        List<CompletableFuture<HttpResponse<Void>>> wrongLogins = IntStream.range(0, 6)
+                .mapToObj(i -> client.sendAsync(wrongLogin, HttpResponse.BodyHandlers.discarding()))
+                .toList();
+        CompletableFuture.allOf(wrongLogins.toArray(CompletableFuture[]::new)).join();
+
+        HttpResponse<String> rightPassword = send("GET", TestPaths.LOGIN,
+                TestAuth.basic(username, credentials.get("password").asString()), null);
+        assertEquals(429, rightPassword.statusCode());
     }
 
     @Test
@@ -167,10 +191,10 @@ public class GymApplicationTest {
     }
 
     @Test
-    void registrationPath_otherMethodWithoutSignIn_returnsMethodNotAllowed() throws Exception {
+    void registrationPath_otherMethodWithoutSignIn_returnsUnauthorized() throws Exception {
         HttpResponse<String> response = send("GET", TestPaths.TRAINEES, null, null);
 
-        assertEquals(405, response.statusCode());
+        assertEquals(401, response.statusCode());
     }
 
     @Test
@@ -190,6 +214,42 @@ public class GymApplicationTest {
 
         assertEquals(200, withRegistrationToken.statusCode());
         assertEquals(200, withLoginToken.statusCode());
+    }
+
+    @Test
+    void logout_revokesOnlyThisToken() throws Exception {
+        String signedOut = bearer("David.Miller", "Xk3mP9qL2w");
+        String other = bearer("David.Miller", "Xk3mP9qL2w");
+
+        HttpResponse<String> logout = send("POST", TestPaths.LOGOUT, signedOut, null);
+
+        assertEquals(204, logout.statusCode());
+        HttpResponse<String> afterLogout = send("GET", TestPaths.TRAINERS + "/David.Miller", signedOut, null);
+        assertEquals(401, afterLogout.statusCode());
+        assertEquals("Invalid or expired token", JSON.readTree(afterLogout.body()).get("message").asString());
+        assertEquals(200, send("GET", TestPaths.TRAINERS + "/David.Miller", other, null).statusCode());
+    }
+
+    @Test
+    void tokenOfDeletedProfile_doesNotWorkForNewUserWithSameUsername() throws Exception {
+        String registration = "{\"firstName\": \"Once\", \"lastName\": \"Again\"}";
+        String oldToken = "Bearer " + JSON.readTree(send("POST", TestPaths.TRAINEES, null, registration).body())
+                .get("token").asString();
+        assertEquals(200, send("DELETE", TestPaths.TRAINEES + "/Once.Again", oldToken, null).statusCode());
+        JsonNode newUser = JSON.readTree(send("POST", TestPaths.TRAINEES, null, registration).body());
+        assertEquals("Once.Again", newUser.get("username").asString());
+
+        HttpResponse<String> withOldToken = send("GET", TestPaths.TRAINEES + "/Once.Again", oldToken, null);
+        HttpResponse<String> withNewToken = send("GET", TestPaths.TRAINEES + "/Once.Again",
+                "Bearer " + newUser.get("token").asString(), null);
+
+        assertEquals(401, withOldToken.statusCode());
+        assertEquals(200, withNewToken.statusCode());
+    }
+
+    @Test
+    void logout_withoutToken_hasNothingToSignOut() throws Exception {
+        assertEquals(204, send("POST", TestPaths.LOGOUT, null, null).statusCode());
     }
 
     @Test

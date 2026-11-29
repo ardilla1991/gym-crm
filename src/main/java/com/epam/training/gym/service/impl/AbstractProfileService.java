@@ -59,7 +59,8 @@ public abstract class AbstractProfileService<M extends UserProfile> implements A
     @Override
     @Transactional(readOnly = true)
     public boolean matchCredentials(Credentials credentials) {
-        boolean matches = userAuthenticator.matches(credentials) && findByUsername(credentials.username()).isPresent();
+        // Profile first: the slow BCrypt check runs only for a user of this kind
+        boolean matches = findByUsername(credentials.username()).isPresent() && userAuthenticator.matches(credentials);
         log.debug("{} credentials check: username={}, matches={}", profileName, credentials.username(), matches);
         return matches;
     }
@@ -67,7 +68,7 @@ public abstract class AbstractProfileService<M extends UserProfile> implements A
     @Override
     @Transactional
     public void changeActiveStatus(String username, boolean active) {
-        User user = getOwnProfile(username).getUser();
+        User user = getRequiredProfile(username).getUser();
         if (user.isActive() == active) {
             throw new InvalidStateException(profileName + " is already " + statusName(active));
         }
@@ -78,7 +79,7 @@ public abstract class AbstractProfileService<M extends UserProfile> implements A
 
     @Override
     @Transactional(readOnly = true)
-    public M getOwnProfile(String username) {
+    public M getRequiredProfile(String username) {
         return findByUsername(username).orElseThrow(() -> new EntityNotFoundException(profileName, username));
     }
 

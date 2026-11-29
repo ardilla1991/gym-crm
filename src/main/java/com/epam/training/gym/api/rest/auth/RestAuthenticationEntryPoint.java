@@ -11,7 +11,7 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
-/** Through GlobalExceptionHandler: a 401 or 429 gets the same ApiError body as every other error. */
+/** Sends Spring Security's 401 and 429 through GlobalExceptionHandler, so they get the same ApiError body as other errors. */
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
     private final HandlerExceptionResolver exceptionResolver;
@@ -26,18 +26,14 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          org.springframework.security.core.AuthenticationException authException) {
-        RuntimeException exception;
-        if (authException instanceof LockedException) {
-            exception = new UserBlockedException(authException.getMessage());
-        } else {
+        RuntimeException exception = switch (authException) {
+            case LockedException locked -> new UserBlockedException(locked.getMessage());
+            case BadCredentialsException badCredentials -> new AuthenticationException();
+            case InvalidBearerTokenException invalidToken -> new AuthenticationException("Invalid or expired token");
+            default -> new AuthenticationException("Authentication required");
+        };
+        if (exception instanceof AuthenticationException) {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge);
-            if (authException instanceof BadCredentialsException) {
-                exception = new AuthenticationException();
-            } else if (authException instanceof InvalidBearerTokenException) {
-                exception = new AuthenticationException("Invalid or expired token");
-            } else {
-                exception = new AuthenticationException("Authentication required");
-            }
         }
         exceptionResolver.resolveException(request, response, null, exception);
     }

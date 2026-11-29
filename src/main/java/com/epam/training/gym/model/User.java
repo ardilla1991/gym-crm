@@ -34,6 +34,6 @@ public class User {
     /** Failed logins in a row; a successful login or a block starts the count again. */
     private int failedLogins;
 
-    /** The user can not sign in until this moment; null if the user was never blocked. */
+    /** The user can not sign in until this moment; null if not blocked since the last successful login. */
     private Instant blockedUntil;
 }

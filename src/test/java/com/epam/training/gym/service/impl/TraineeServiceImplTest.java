@@ -137,31 +137,32 @@ public class TraineeServiceImplTest {
 
     @Test
     void matchCredentials_wrongPassword_returnsFalse() {
-        assertFalse(traineeService.matchCredentials(WRONG_PASSWORD_CREDENTIALS));
+        ownProfile(true);
 
-        verify(traineeDao, never()).findByUsername(any());
+        assertFalse(traineeService.matchCredentials(WRONG_PASSWORD_CREDENTIALS));
     }
 
     @Test
-    void matchCredentials_trainerCredentials_returnsFalse() {
-        when(userAuthenticator.matches(VALID_CREDENTIALS)).thenReturn(true);
+    void matchCredentials_trainerCredentials_returnsFalseWithoutPasswordCheck() {
         when(traineeDao.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
         assertFalse(traineeService.matchCredentials(VALID_CREDENTIALS));
+
+        verify(userAuthenticator, never()).matches(any());
     }
 
-    // ---------- getOwnProfile ----------
+    // ---------- getRequiredProfile ----------
 
     @Test
-    void getOwnProfile_trainee_returnsProfile() {
+    void getRequiredProfile_trainee_returnsProfile() {
         Trainee trainee = ownProfile(true);
 
-        assertSame(trainee, traineeService.getOwnProfile(USERNAME));
+        assertSame(trainee, traineeService.getRequiredProfile(USERNAME));
     }
 
     @Test
-    void getOwnProfile_notATrainee_throwsNotFound() {
-        assertThrows(EntityNotFoundException.class, () -> traineeService.getOwnProfile(USERNAME));
+    void getRequiredProfile_notATrainee_throwsNotFound() {
+        assertThrows(EntityNotFoundException.class, () -> traineeService.getRequiredProfile(USERNAME));
     }
 
     // ---------- changeActiveStatus ----------

@@ -73,7 +73,7 @@ public class TrainingServiceImpl implements TrainingService {
     @Override
     @Transactional
     public Training addTraining(String traineeUsername, String trainerUsername, Training training) {
-        Trainee trainee = traineeService.getOwnProfile(traineeUsername);
+        Trainee trainee = traineeService.getRequiredProfile(traineeUsername);
         Trainer trainer = trainerDao.findByUsername(trainerUsername)
                 .orElseThrow(() -> new EntityNotFoundException("Trainer", trainerUsername));
         if (!trainer.getUser().isActive()) {

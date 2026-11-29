@@ -7,13 +7,16 @@ import com.epam.training.gym.model.TrainingType;
 import com.epam.training.gym.model.auth.Credentials;
 import com.epam.training.gym.model.criteria.TraineeTrainingCriteria;
 import com.epam.training.gym.model.criteria.TrainerTrainingCriteria;
+import com.epam.training.gym.service.TokenRevocationService;
 import com.epam.training.gym.service.TraineeService;
 import com.epam.training.gym.service.TrainerService;
 import com.epam.training.gym.service.TrainingService;
 import com.epam.training.gym.service.UserService;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Single entry point to the gym CRM: delegates every call to the matching service.
@@ -25,15 +28,18 @@ public class GymFacade {
     private final TrainerService trainerService;
     private final TrainingService trainingService;
     private final UserService userService;
+    private final TokenRevocationService tokenRevocationService;
 
     public GymFacade(TraineeService traineeService,
                      TrainerService trainerService,
                      TrainingService trainingService,
-                     UserService userService) {
+                     UserService userService,
+                     TokenRevocationService tokenRevocationService) {
         this.traineeService = traineeService;
         this.trainerService = trainerService;
         this.trainingService = trainingService;
         this.userService = userService;
+        this.tokenRevocationService = tokenRevocationService;
     }
 
     public Trainee createTrainee(Trainee trainee) {
@@ -100,9 +106,12 @@ public class GymFacade {
         return traineeService.updateTrainers(username, trainerUsernames);
     }
 
-    /** Change Login: for a trainee or a trainer. */
     public void changePassword(Credentials credentials, String newPassword) {
         userService.changePassword(credentials, newPassword);
+    }
+
+    public Optional<Long> findUserId(String username) {
+        return userService.findId(username);
     }
 
     public boolean isUserBlocked(String username) {
@@ -117,7 +126,14 @@ public class GymFacade {
         userService.loginSucceeded(username);
     }
 
-    /** Get Training types. */
+    public void revokeToken(String username, String tokenId, Instant expiresAt) {
+        tokenRevocationService.revoke(username, tokenId, expiresAt);
+    }
+
+    public boolean isTokenRevoked(String tokenId) {
+        return tokenRevocationService.isRevoked(tokenId);
+    }
+
     public List<TrainingType> getTrainingTypes() {
         return trainingService.getTrainingTypes();
     }
