@@ -2,7 +2,6 @@ package com.epam.training.gym.service;
 
 import com.epam.training.gym.model.Trainer;
 import com.epam.training.gym.model.Training;
-import com.epam.training.gym.model.auth.Credentials;
 import com.epam.training.gym.model.criteria.TrainerTrainingCriteria;
 
 import java.util.List;
@@ -21,11 +20,11 @@ public interface TrainerService extends AccountService<Trainer> {
      * The specialization is read-only: past trainings refer to it.
      * Username and password are not changed here.
      * @return the updated trainer with the trainees list loaded
-     * @throws com.epam.training.gym.service.exception.AuthenticationException if the credentials are wrong
+     * @throws com.epam.training.gym.service.exception.EntityNotFoundException if the user is not a trainer
      * @throws jakarta.validation.ConstraintViolationException if a required field is missing
      */
-    Trainer update(Credentials credentials, Trainer newData);
+    Trainer update(String username, Trainer newData);
 
     /** The trainer's trainings; null criteria means no filters. */
-    List<Training> getTrainings(Credentials credentials, TrainerTrainingCriteria criteria);
+    List<Training> getTrainings(String username, TrainerTrainingCriteria criteria);
 }

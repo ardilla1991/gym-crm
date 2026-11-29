@@ -8,9 +8,11 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
@@ -25,6 +27,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class UserDaoImplTest {
     @Autowired
     private UserDao userDao;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -85,6 +90,15 @@ public class UserDaoImplTest {
     }
 
     @Test
+    void findByUsernameForUpdate_existing_returnsUser() {
+        entityManager.persist(newUser("John", "Smith", "John.Smith"));
+        flushAndClear();
+
+        assertEquals("John", userDao.findByUsernameForUpdate("John.Smith").orElseThrow().getFirstName());
+        assertTrue(userDao.findByUsernameForUpdate("No.Body").isEmpty());
+    }
+
+    @Test
     void updatePassword_savesNewPassword() {
         UserEntity user = newUser("John", "Smith", "John.Smith");
         entityManager.persist(user);
@@ -93,7 +107,7 @@ public class UserDaoImplTest {
         userDao.updatePassword(User.builder().id(user.getId()).build(), "newPass123");
         flushAndClear();
 
-        assertEquals("newPass123", entityManager.find(UserEntity.class, user.getId()).getPassword());
+        assertTrue(passwordEncoder.matches("newPass123", entityManager.find(UserEntity.class, user.getId()).getPassword()));
     }
 
     @Test
@@ -106,6 +120,21 @@ public class UserDaoImplTest {
         flushAndClear();
 
         assertFalse(entityManager.find(UserEntity.class, user.getId()).isActive());
+    }
+
+    @Test
+    void updateLoginAttempts_savesCountAndBlock() {
+        UserEntity user = newUser("John", "Smith", "John.Smith");
+        entityManager.persist(user);
+        flushAndClear();
+        Instant blockedUntil = Instant.parse("2026-11-25T10:05:00Z");
+
+        userDao.updateLoginAttempts(User.builder().id(user.getId()).failedLogins(2).blockedUntil(blockedUntil).build());
+        flushAndClear();
+
+        User found = userDao.findByUsername("John.Smith").orElseThrow();
+        assertEquals(2, found.getFailedLogins());
+        assertEquals(blockedUntil, found.getBlockedUntil());
     }
 
     private void flushAndClear() {

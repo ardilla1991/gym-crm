@@ -9,7 +9,6 @@ import com.epam.training.gym.persistence.dao.TrainingDao;
 import com.epam.training.gym.persistence.dao.TrainingTypeDao;
 import com.epam.training.gym.persistence.dao.UserDao;
 import com.epam.training.gym.service.auth.UserAuthenticator;
-import com.epam.training.gym.service.exception.AuthenticationException;
 import com.epam.training.gym.service.exception.EntityNotFoundException;
 import com.epam.training.gym.service.exception.InvalidInputException;
 import com.epam.training.gym.service.exception.InvalidStateException;
@@ -120,49 +119,49 @@ public class TrainerServiceImplTest {
 
     @Test
     void matchCredentials_rightPassword_returnsTrue() {
-        signIn(true);
+        when(userAuthenticator.matches(VALID_CREDENTIALS)).thenReturn(true);
+        ownProfile(true);
 
         assertTrue(trainerService.matchCredentials(VALID_CREDENTIALS));
     }
 
     @Test
     void matchCredentials_wrongPassword_returnsFalse() {
-        assertFalse(trainerService.matchCredentials(WRONG_PASSWORD_CREDENTIALS));
+        ownProfile(true);
 
-        verify(trainerDao, never()).findByUsername(any());
+        assertFalse(trainerService.matchCredentials(WRONG_PASSWORD_CREDENTIALS));
     }
 
     @Test
-    void matchCredentials_traineeCredentials_returnsFalse() {
-        when(userAuthenticator.matches(VALID_CREDENTIALS)).thenReturn(true);
+    void matchCredentials_traineeCredentials_returnsFalseWithoutPasswordCheck() {
         when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
         assertFalse(trainerService.matchCredentials(VALID_CREDENTIALS));
+
+        verify(userAuthenticator, never()).matches(any());
     }
 
-    // ---------- authenticate ----------
+    // ---------- getRequiredProfile ----------
 
     @Test
-    void authenticate_rightPassword_returnsOwnProfile() {
-        Trainer trainer = signIn(true);
+    void getRequiredProfile_trainer_returnsProfile() {
+        Trainer trainer = ownProfile(true);
 
-        assertSame(trainer, trainerService.authenticate(VALID_CREDENTIALS));
+        assertSame(trainer, trainerService.getRequiredProfile(USERNAME));
     }
 
     @Test
-    void authenticate_wrongPassword_throws() {
-        assertThrows(AuthenticationException.class, () -> trainerService.authenticate(WRONG_PASSWORD_CREDENTIALS));
-
-        verify(trainerDao, never()).findByUsername(any());
+    void getRequiredProfile_notATrainer_throwsNotFound() {
+        assertThrows(EntityNotFoundException.class, () -> trainerService.getRequiredProfile(USERNAME));
     }
 
     // ---------- changeActiveStatus ----------
 
     @Test
     void changeActiveStatus_inactiveTrainer_activates() {
-        Trainer trainer = signIn(false);
+        Trainer trainer = ownProfile(false);
 
-        trainerService.changeActiveStatus(VALID_CREDENTIALS, true);
+        trainerService.changeActiveStatus(USERNAME, true);
 
         assertTrue(trainer.getUser().isActive());
         verify(userDao).updateActive(trainer.getUser());
@@ -170,27 +169,25 @@ public class TrainerServiceImplTest {
 
     @Test
     void changeActiveStatus_sameStatus_throwsAndKeepsStatus() {
-        signIn(true);
+        ownProfile(true);
 
-        assertThrows(InvalidStateException.class, () -> trainerService.changeActiveStatus(VALID_CREDENTIALS, true));
+        assertThrows(InvalidStateException.class, () -> trainerService.changeActiveStatus(USERNAME, true));
 
         verify(userDao, never()).updateActive(any());
     }
 
     @Test
-    void changeActiveStatus_wrongPassword_throwsAndKeepsStatus() {
-        assertThrows(AuthenticationException.class,
-                () -> trainerService.changeActiveStatus(WRONG_PASSWORD_CREDENTIALS, false));
+    void changeActiveStatus_notATrainer_throwsAndKeepsStatus() {
+        assertThrows(EntityNotFoundException.class, () -> trainerService.changeActiveStatus(USERNAME, false));
 
         verify(userDao, never()).updateActive(any());
     }
 
     // ---------- helpers ----------
 
-    /** The caller's credentials are right, and the DAO finds the caller's trainer profile. */
-    private Trainer signIn(boolean active) {
+    /** The DAO finds the user's trainer profile. */
+    private Trainer ownProfile(boolean active) {
         Trainer trainer = existingTrainer(active);
-        when(userAuthenticator.matches(VALID_CREDENTIALS)).thenReturn(true);
         when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainer));
         return trainer;
     }
@@ -221,22 +218,19 @@ public class TrainerServiceImplTest {
     // ---------- getProfile ----------
 
     @Test
-    void getProfile_signedInUser_readsTrainerProfile() {
-        Credentials traineeCredentials = new Credentials("John.Smith", "abcdef1234");
+    void getProfile_readsTrainerProfile() {
         when(trainerDao.findByUsernameWithTrainees(USERNAME)).thenReturn(Optional.of(existingTrainer(true)));
 
-        // A trainee reads a trainer's profile: any signed-in user may do it
-        Trainer result = trainerService.getProfile(traineeCredentials, USERNAME);
+        Trainer result = trainerService.getProfile(USERNAME);
 
         assertEquals(USERNAME, result.getUser().getUsername());
-        verify(userAuthenticator).authenticate(traineeCredentials);
     }
 
     // ---------- update ----------
 
     @Test
     void update_changesNamesAndKeepsSpecialization() {
-        Trainer trainer = signIn(true);
+        Trainer trainer = existingTrainer(true);
         TrainingType specialization = trainer.getSpecialization();
         when(trainerDao.findByUsernameWithTrainees(USERNAME)).thenReturn(Optional.of(trainer));
         Trainer newData = Trainer.builder()
@@ -244,7 +238,7 @@ public class TrainerServiceImplTest {
                 .user(User.builder().firstName("Annie").lastName("Leigh").isActive(false).build())
                 .build();
 
-        Trainer result = trainerService.update(VALID_CREDENTIALS, newData);
+        Trainer result = trainerService.update(USERNAME, newData);
 
         verify(trainerDao).update(trainer);
         assertEquals("Annie", trainer.getUser().getFirstName());
@@ -256,22 +250,21 @@ public class TrainerServiceImplTest {
     }
 
     @Test
-    void update_wrongPassword_isRejectedBeforeValidation() {
+    void update_notATrainer_isRejectedBeforeValidation() {
         Trainer newData = Trainer.builder().user(User.builder().build()).build();
 
-        assertThrows(AuthenticationException.class, () -> trainerService.update(WRONG_PASSWORD_CREDENTIALS, newData));
+        assertThrows(EntityNotFoundException.class, () -> trainerService.update(USERNAME, newData));
 
         verify(entityValidator, never()).validate(any());
     }
 
     @Test
     void update_invalidNames_isRejectedAndChangesNothing() {
-        Trainer trainer = signIn(true);
-        when(trainerDao.findByUsernameWithTrainees(USERNAME)).thenReturn(Optional.of(trainer));
+        when(trainerDao.findByUsernameWithTrainees(USERNAME)).thenReturn(Optional.of(existingTrainer(true)));
         Trainer newData = Trainer.builder().user(User.builder().build()).build();
         doThrow(new ConstraintViolationException(Set.of())).when(entityValidator).validate(newData.getUser());
 
-        assertThrows(ConstraintViolationException.class, () -> trainerService.update(VALID_CREDENTIALS, newData));
+        assertThrows(ConstraintViolationException.class, () -> trainerService.update(USERNAME, newData));
 
         verify(trainerDao, never()).update(any());
     }
@@ -280,33 +273,40 @@ public class TrainerServiceImplTest {
 
     @Test
     void getTrainings_passesUsernameAndCriteriaToDao() {
-        Trainer trainer = signIn(true);
+        Trainer trainer = ownProfile(true);
         TrainerTrainingCriteria criteria = TrainerTrainingCriteria.builder().traineeName("John").build();
         when(trainingDao.findTrainerTrainings(USERNAME, criteria)).thenReturn(List.of(training(trainer)));
 
-        List<Training> result = trainerService.getTrainings(VALID_CREDENTIALS, criteria);
+        List<Training> result = trainerService.getTrainings(USERNAME, criteria);
 
         assertEquals(List.of("Morning yoga"), result.stream().map(Training::getTrainingName).toList());
     }
 
     @Test
     void getTrainings_nullCriteria_meansNoFilters() {
-        signIn(true);
+        ownProfile(true);
         when(trainingDao.findTrainerTrainings(USERNAME, TrainerTrainingCriteria.builder().build()))
                 .thenReturn(List.of());
 
-        assertTrue(trainerService.getTrainings(VALID_CREDENTIALS, null).isEmpty());
+        assertTrue(trainerService.getTrainings(USERNAME, null).isEmpty());
+    }
+
+    @Test
+    void getTrainings_notATrainer_doesNotSearch() {
+        assertThrows(EntityNotFoundException.class, () -> trainerService.getTrainings(USERNAME, null));
+
+        verify(trainingDao, never()).findTrainerTrainings(any(), any());
     }
 
     @Test
     void getTrainings_fromDateAfterToDate_throwsAndDoesNotSearch() {
-        signIn(true);
+        ownProfile(true);
         TrainerTrainingCriteria criteria = TrainerTrainingCriteria.builder()
                 .fromDate(LocalDate.of(2026, 5, 2))
                 .toDate(LocalDate.of(2026, 5, 1))
                 .build();
 
-        assertThrows(InvalidInputException.class, () -> trainerService.getTrainings(VALID_CREDENTIALS, criteria));
+        assertThrows(InvalidInputException.class, () -> trainerService.getTrainings(USERNAME, criteria));
         verify(trainingDao, never()).findTrainerTrainings(any(), any());
     }
 

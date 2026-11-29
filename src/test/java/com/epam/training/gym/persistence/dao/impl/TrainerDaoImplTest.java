@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.epam.training.gym.persistence.dao.TestEntities.PASSWORD_HASH;
 import static com.epam.training.gym.persistence.dao.TestEntities.newTrainee;
 import static com.epam.training.gym.persistence.dao.TestEntities.newTrainer;
 import static com.epam.training.gym.persistence.dao.TestModels.newTrainerModel;
@@ -200,7 +201,7 @@ public class TrainerDaoImplTest {
         assertEquals("Leeson", saved.getLastName());
         assertFalse(saved.isActive());
         assertEquals("Anna.Lee", saved.getUsername());
-        assertEquals("abcde12345", saved.getPassword());
+        assertEquals(PASSWORD_HASH, saved.getPassword());
     }
 
     private TrainerEntity persist(TrainerEntity trainer) {

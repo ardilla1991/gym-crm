@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Checks that the caller is an existing user with the right password, trainee or trainer.
- * Used where any signed-in user may act: reading a profile by username.
+ * Used by sign-in and by the password change, which needs the old password.
  */
 @Component
 public class UserAuthenticator {

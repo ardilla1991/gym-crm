@@ -1,7 +1,6 @@
 package com.epam.training.gym.api.rest;
 
 import com.epam.training.gym.api.rest.exception.ApiError;
-import com.epam.training.gym.model.auth.Credentials;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
@@ -13,13 +12,12 @@ import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
 import org.springdoc.core.customizers.OpenApiCustomizer;
-import org.springdoc.core.utils.SpringDocUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * OpenAPI (Swagger) description of the whole API: its title and the HTTP Basic authentication.
- * Endpoints that need a signed-in user refer to the scheme by BASIC_AUTH.
+ * OpenAPI (Swagger) description of the whole API: its title and the two ways to sign in.
+ * Login refers to BASIC_AUTH, the endpoints that need a signed-in user to BEARER_AUTH.
  * It is a Spring bean on purpose: springdoc reads these annotations only from beans.
  */
 @Configuration
@@ -31,15 +29,17 @@ import org.springframework.context.annotation.Configuration;
         name = ApiDocumentation.BASIC_AUTH,
         type = SecuritySchemeType.HTTP,
         scheme = "basic",
-        description = "Username and password of a trainee or a trainer")
+        description = "Username and password of a trainee or a trainer: only for Login")
+@SecurityScheme(
+        name = ApiDocumentation.BEARER_AUTH,
+        type = SecuritySchemeType.HTTP,
+        scheme = "bearer",
+        bearerFormat = "JWT",
+        description = "The token from Login or registration")
 public class ApiDocumentation {
 
     public static final String BASIC_AUTH = "basicAuth";
-
-    static {
-        // Credentials come from the Authorization header; without this Swagger UI would send them in the query
-        SpringDocUtils.getConfig().addRequestWrapperToIgnore(Credentials.class);
-    }
+    public static final String BEARER_AUTH = "bearerAuth";
 
     /**
      * Every 4xx and 5xx response has an ApiError body, as GlobalExceptionHandler returns.

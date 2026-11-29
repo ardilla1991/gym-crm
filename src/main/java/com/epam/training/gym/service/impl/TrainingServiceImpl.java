@@ -5,14 +5,12 @@ import com.epam.training.gym.model.Trainee;
 import com.epam.training.gym.model.Trainer;
 import com.epam.training.gym.model.Training;
 import com.epam.training.gym.model.TrainingType;
-import com.epam.training.gym.model.auth.Credentials;
 import com.epam.training.gym.persistence.dao.TraineeDao;
 import com.epam.training.gym.persistence.dao.TrainerDao;
 import com.epam.training.gym.persistence.dao.TrainingDao;
 import com.epam.training.gym.persistence.dao.TrainingTypeDao;
 import com.epam.training.gym.service.TraineeService;
 import com.epam.training.gym.service.TrainingService;
-import com.epam.training.gym.service.auth.UserAuthenticator;
 import com.epam.training.gym.service.exception.EntityNotFoundException;
 import com.epam.training.gym.service.exception.InvalidStateException;
 import com.epam.training.gym.service.validation.EntityValidator;
@@ -35,7 +33,6 @@ public class TrainingServiceImpl implements TrainingService {
     private TrainingDao trainingDao;
     private TrainingTypeDao trainingTypeDao;
     private EntityValidator entityValidator;
-    private UserAuthenticator userAuthenticator;
     private GymMetrics gymMetrics;
 
     @Autowired
@@ -69,20 +66,14 @@ public class TrainingServiceImpl implements TrainingService {
     }
 
     @Autowired
-    public void setUserAuthenticator(UserAuthenticator userAuthenticator) {
-        this.userAuthenticator = userAuthenticator;
-    }
-
-    @Autowired
     public void setGymMetrics(GymMetrics gymMetrics) {
         this.gymMetrics = gymMetrics;
     }
 
     @Override
     @Transactional
-    public Training addTraining(Credentials traineeCredentials, String trainerUsername, Training training) {
-        // The password check stays in one place: the trainee service
-        Trainee trainee = traineeService.authenticate(traineeCredentials);
+    public Training addTraining(String traineeUsername, String trainerUsername, Training training) {
+        Trainee trainee = traineeService.getRequiredProfile(traineeUsername);
         Trainer trainer = trainerDao.findByUsername(trainerUsername)
                 .orElseThrow(() -> new EntityNotFoundException("Trainer", trainerUsername));
         if (!trainer.getUser().isActive()) {
@@ -98,8 +89,7 @@ public class TrainingServiceImpl implements TrainingService {
         // A trainee who trains with a trainer has this trainer in the list
         traineeDao.addTrainer(trainee, trainer);
         Training saved = trainingDao.save(training);
-        log.info("Training added: id={}, trainee={}, trainer={}",
-                saved.getId(), traineeCredentials.username(), trainerUsername);
+        log.info("Training added: id={}, trainee={}, trainer={}", saved.getId(), traineeUsername, trainerUsername);
         gymMetrics.trainingAdded();
 
         return saved;
@@ -107,10 +97,9 @@ public class TrainingServiceImpl implements TrainingService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TrainingType> getTrainingTypes(Credentials credentials) {
-        userAuthenticator.authenticate(credentials);
+    public List<TrainingType> getTrainingTypes() {
         List<TrainingType> trainingTypes = trainingTypeDao.findAll();
-        log.info("Training types found: by={}, count={}", credentials.username(), trainingTypes.size());
+        log.info("Training types found: count={}", trainingTypes.size());
 
         return trainingTypes;
     }

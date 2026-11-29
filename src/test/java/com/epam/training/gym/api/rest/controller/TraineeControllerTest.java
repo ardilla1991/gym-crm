@@ -2,15 +2,13 @@ package com.epam.training.gym.api.rest.controller;
 
 import com.epam.training.gym.api.facade.GymFacade;
 import com.epam.training.gym.api.rest.TestPaths;
-import com.epam.training.gym.api.rest.auth.CredentialsArgumentResolver;
-import com.epam.training.gym.api.rest.auth.TestAuth;
+import com.epam.training.gym.api.rest.auth.JwtService;
 import com.epam.training.gym.api.rest.dto.RegistrationResponse;
 import com.epam.training.gym.api.rest.dto.TraineeProfileResponse;
 import com.epam.training.gym.api.rest.dto.TrainerSummary;
 import com.epam.training.gym.api.rest.exception.ApiError;
 import com.epam.training.gym.api.rest.exception.GlobalExceptionHandler;
 import com.epam.training.gym.model.*;
-import com.epam.training.gym.model.auth.Credentials;
 import com.epam.training.gym.model.criteria.TraineeTrainingCriteria;
 import com.epam.training.gym.model.validation.FieldLimits;
 import com.epam.training.gym.service.exception.EntityNotFoundException;
@@ -24,12 +22,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Stream;
@@ -44,8 +42,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public class TraineeControllerTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final Credentials EMILY = new Credentials("Emily.Johnson", "secret");
-    private static final String EMILY_HEADER = TestAuth.basic("Emily.Johnson", "secret");
+    private static final String EMILY = "Emily.Johnson";
+    private static final Principal EMILY_PRINCIPAL = () -> EMILY;
     private static final String UPDATE_JSON = """
             {"firstName": "Emma", "lastName": "Johnson",
              "dateOfBirth": "1999-05-20", "address": "New St 2", "isActive": false}
@@ -64,18 +62,20 @@ public class TraineeControllerTest {
     @Mock
     private GymFacade facade;
 
+    @Mock
+    private JwtService jwtService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new TraineeController(facade))
-                .setCustomArgumentResolvers(new CredentialsArgumentResolver())
+        mockMvc = MockMvcBuilders.standaloneSetup(new TraineeController(facade, jwtService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
     @Test
-    void register_returnsCreatedWithUsernameAndPassword() throws Exception {
+    void register_returnsCreatedWithUsernamePasswordAndToken() throws Exception {
         // The facade "saves" the trainee: sets the generated username and password, as the real service does
         when(facade.createTrainee(any())).thenAnswer(invocation -> {
             Trainee trainee = invocation.getArgument(0);
@@ -83,6 +83,7 @@ public class TraineeControllerTest {
             trainee.getUser().setPassword("1234567890");
             return trainee;
         });
+        when(jwtService.createToken("John.Smith")).thenReturn("token-of-john");
 
         String body = mockMvc.perform(post(TestPaths.TRAINEES)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -93,7 +94,7 @@ public class TraineeControllerTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
 
-        assertEquals(new RegistrationResponse("John.Smith", "1234567890"),
+        assertEquals(new RegistrationResponse("John.Smith", "1234567890", "token-of-john"),
                 JSON.readValue(body, RegistrationResponse.class));
 
         // The request JSON reached the facade as an entity
@@ -152,10 +153,10 @@ public class TraineeControllerTest {
     void getProfile_anySignedInUser_canReadAnotherTraineeProfile() throws Exception {
         // Emily reads John's profile: reading is allowed to any signed-in user
         Trainee john = trainee("John.Smith", "John", "Smith");
-        when(facade.getTraineeProfile(EMILY, "John.Smith")).thenReturn(john);
+        when(facade.getTraineeProfile("John.Smith")).thenReturn(john);
 
         String body = mockMvc.perform(get(TestPaths.TRAINEES + "/John.Smith")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER))
+                        .principal(EMILY_PRINCIPAL))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
@@ -167,20 +168,12 @@ public class TraineeControllerTest {
     }
 
     @Test
-    void getProfile_noAuthorizationHeader_doesNotCallFacade() throws Exception {
-        mockMvc.perform(get(TestPaths.TRAINEES + "/John.Smith"))
-                .andExpect(status().isUnauthorized());
-
-        verifyNoInteractions(facade);
-    }
-
-    @Test
     void getProfile_unknownTrainee_returnsNotFound() throws Exception {
-        when(facade.getTraineeProfile(EMILY, "Nobody.Here"))
+        when(facade.getTraineeProfile("Nobody.Here"))
                 .thenThrow(new EntityNotFoundException("Trainee", "Nobody.Here"));
 
         String body = mockMvc.perform(get(TestPaths.TRAINEES + "/Nobody.Here")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER))
+                        .principal(EMILY_PRINCIPAL))
                 .andExpect(status().isNotFound())
                 .andReturn().getResponse().getContentAsString();
 
@@ -199,7 +192,7 @@ public class TraineeControllerTest {
         });
 
         String body = mockMvc.perform(put(TestPaths.TRAINEES + "/Emily.Johnson")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(UPDATE_JSON))
                 .andExpect(status().isOk())
@@ -220,7 +213,7 @@ public class TraineeControllerTest {
     @Test
     void update_anotherTraineeProfile_returnsForbidden() throws Exception {
         mockMvc.perform(put(TestPaths.TRAINEES + "/John.Smith")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(UPDATE_JSON))
                 .andExpect(status().isForbidden());
@@ -235,7 +228,7 @@ public class TraineeControllerTest {
     })
     void update_invalidRequest_returnsBadRequest(String json) throws Exception {
         mockMvc.perform(put(TestPaths.TRAINEES + "/Emily.Johnson")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isBadRequest());
@@ -246,7 +239,7 @@ public class TraineeControllerTest {
     @Test
     void delete_ownProfile_returnsOk() throws Exception {
         mockMvc.perform(delete(TestPaths.TRAINEES + "/Emily.Johnson")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER))
+                        .principal(EMILY_PRINCIPAL))
                 .andExpect(status().isOk());
 
         verify(facade).deleteTrainee(EMILY);
@@ -255,7 +248,7 @@ public class TraineeControllerTest {
     @Test
     void delete_anotherTraineeProfile_returnsForbidden() throws Exception {
         mockMvc.perform(delete(TestPaths.TRAINEES + "/John.Smith")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER))
+                        .principal(EMILY_PRINCIPAL))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(facade);
@@ -267,7 +260,7 @@ public class TraineeControllerTest {
         when(facade.getUnassignedTrainers(EMILY)).thenReturn(trainers);
 
         String body = mockMvc.perform(get(TestPaths.TRAINEES + "/Emily.Johnson/unassigned-trainers")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER))
+                        .principal(EMILY_PRINCIPAL))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
@@ -279,7 +272,7 @@ public class TraineeControllerTest {
     @Test
     void getUnassignedTrainers_anotherTrainee_returnsForbidden() throws Exception {
         mockMvc.perform(get(TestPaths.TRAINEES + "/John.Smith/unassigned-trainers")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER))
+                        .principal(EMILY_PRINCIPAL))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(facade);
@@ -291,7 +284,7 @@ public class TraineeControllerTest {
         when(facade.updateTraineeTrainers(EMILY, List.of("Anna.Lee", "Mark.Brown"))).thenReturn(trainers);
 
         String body = mockMvc.perform(put(TestPaths.TRAINEES + "/Emily.Johnson/trainers")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(TRAINERS_JSON))
                 .andExpect(status().isOk())
@@ -305,7 +298,7 @@ public class TraineeControllerTest {
     @Test
     void updateTrainers_anotherTrainee_returnsForbidden() throws Exception {
         mockMvc.perform(put(TestPaths.TRAINEES + "/John.Smith/trainers")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(TRAINERS_JSON))
                 .andExpect(status().isForbidden());
@@ -321,7 +314,7 @@ public class TraineeControllerTest {
     })
     void updateTrainers_invalidRequest_returnsBadRequest(String json) throws Exception {
         mockMvc.perform(put(TestPaths.TRAINEES + "/Emily.Johnson/trainers")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isBadRequest());
@@ -337,7 +330,7 @@ public class TraineeControllerTest {
         when(facade.getTraineeTrainings(EMILY, expected)).thenReturn(List.of());
 
         String body = mockMvc.perform(get(TestPaths.TRAINEES + "/Emily.Johnson/trainings")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .param("periodFrom", "2026-01-01")
                         .param("periodTo", "2026-03-31")
                         .param("trainerName", "Anna")
@@ -354,7 +347,7 @@ public class TraineeControllerTest {
                 .thenReturn(List.of());
 
         mockMvc.perform(get(TestPaths.TRAINEES + "/Emily.Johnson/trainings")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER))
+                        .principal(EMILY_PRINCIPAL))
                 .andExpect(status().isOk());
 
         verify(facade).getTraineeTrainings(EMILY, new TraineeTrainingCriteria(null, null, null, null));
@@ -366,7 +359,7 @@ public class TraineeControllerTest {
                 .thenReturn(List.of());
 
         mockMvc.perform(get(TestPaths.TRAINEES + "/Emily.Johnson/trainings")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .param("trainerName", "   "))
                 .andExpect(status().isOk());
 
@@ -379,7 +372,7 @@ public class TraineeControllerTest {
                 .thenReturn(List.of());
 
         mockMvc.perform(get(TestPaths.TRAINEES + "/Emily.Johnson/trainings")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .param("periodFrom", "   "))
                 .andExpect(status().isOk());
 
@@ -389,7 +382,7 @@ public class TraineeControllerTest {
     @Test
     void getTrainings_anotherTrainee_returnsForbidden() throws Exception {
         mockMvc.perform(get(TestPaths.TRAINEES + "/John.Smith/trainings")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER))
+                        .principal(EMILY_PRINCIPAL))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(facade);
@@ -398,7 +391,7 @@ public class TraineeControllerTest {
     @Test
     void getTrainings_invalidDate_returnsBadRequest() throws Exception {
         String body = mockMvc.perform(get(TestPaths.TRAINEES + "/Emily.Johnson/trainings")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .param("periodFrom", "abc"))
                 .andExpect(status().isBadRequest())
                 .andReturn().getResponse().getContentAsString();
@@ -411,7 +404,7 @@ public class TraineeControllerTest {
     @Test
     void changeActiveStatus_ownProfile_passesNewStatus() throws Exception {
         mockMvc.perform(patch(TestPaths.TRAINEES + "/Emily.Johnson/active")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(DEACTIVATE_JSON))
                 .andExpect(status().isOk());
@@ -426,7 +419,7 @@ public class TraineeControllerTest {
                 .when(facade).changeTraineeActiveStatus(EMILY, false);
 
         mockMvc.perform(patch(TestPaths.TRAINEES + "/Emily.Johnson/active")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(DEACTIVATE_JSON))
                 .andExpect(status().isConflict());
@@ -435,7 +428,7 @@ public class TraineeControllerTest {
     @Test
     void changeActiveStatus_anotherTrainee_returnsForbidden() throws Exception {
         mockMvc.perform(patch(TestPaths.TRAINEES + "/John.Smith/active")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(DEACTIVATE_JSON))
                 .andExpect(status().isForbidden());
@@ -446,7 +439,7 @@ public class TraineeControllerTest {
     @Test
     void changeActiveStatus_noIsActive_returnsBadRequest() throws Exception {
         mockMvc.perform(patch(TestPaths.TRAINEES + "/Emily.Johnson/active")
-                        .header(HttpHeaders.AUTHORIZATION, EMILY_HEADER)
+                        .principal(EMILY_PRINCIPAL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest());

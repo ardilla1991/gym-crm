@@ -16,8 +16,14 @@ public interface UserDao {
     /** Trainee's or trainer's user, without the password. */
     Optional<User> findByUsername(String username);
 
+    /** Like findByUsername, but locks the user's row until the transaction ends. */
+    Optional<User> findByUsernameForUpdate(String username);
+
     void updatePassword(User user, String newPassword);
 
     /** Saves the user's isActive value. */
     void updateActive(User user);
+
+    /** Saves the user's failedLogins and blockedUntil values. */
+    void updateLoginAttempts(User user);
 }

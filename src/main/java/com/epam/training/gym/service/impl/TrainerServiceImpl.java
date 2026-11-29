@@ -5,7 +5,6 @@ import com.epam.training.gym.model.Trainer;
 import com.epam.training.gym.model.Training;
 import com.epam.training.gym.model.TrainingType;
 import com.epam.training.gym.model.TrainingTypeName;
-import com.epam.training.gym.model.auth.Credentials;
 import com.epam.training.gym.model.criteria.TrainerTrainingCriteria;
 import com.epam.training.gym.persistence.dao.TrainerDao;
 import com.epam.training.gym.persistence.dao.TrainingDao;
@@ -95,9 +94,8 @@ public class TrainerServiceImpl extends AbstractProfileService<Trainer>
 
     @Override
     @Transactional
-    public Trainer update(Credentials credentials, Trainer newData) {
-        // Loads the trainer with the trainees list: the response returns the whole profile
-        Trainer trainer = authenticateWithDetails(credentials);
+    public Trainer update(String username, Trainer newData) {
+        Trainer trainer = getProfileWithDetails(username);
         // Only the user part is validated: the specialization is not changed, so it may be missing here
         entityValidator.validate(newData.getUser());
 
@@ -106,19 +104,19 @@ public class TrainerServiceImpl extends AbstractProfileService<Trainer>
         trainer.getUser().setLastName(newData.getUser().getLastName());
         trainer.getUser().setActive(newData.getUser().isActive());
         trainerDao.update(trainer);
-        log.info("Trainer profile updated: username={}", credentials.username());
+        log.info("Trainer profile updated: username={}", username);
 
         return trainer;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<Training> getTrainings(Credentials credentials, TrainerTrainingCriteria criteria) {
-        authenticate(credentials);
+    public List<Training> getTrainings(String username, TrainerTrainingCriteria criteria) {
+        getRequiredProfile(username);
         TrainerTrainingCriteria filters = criteria != null ? criteria : TrainerTrainingCriteria.builder().build();
         TrainingPeriodValidator.validate(filters.fromDate(), filters.toDate());
-        List<Training> trainings = trainingDao.findTrainerTrainings(credentials.username(), filters);
-        log.info("Trainer trainings found: username={}, count={}", credentials.username(), trainings.size());
+        List<Training> trainings = trainingDao.findTrainerTrainings(username, filters);
+        log.info("Trainer trainings found: username={}, count={}", username, trainings.size());
 
         return trainings;
     }
