@@ -1,15 +1,16 @@
 package com.epam.training.gym.api.rest.auth;
 
 import com.epam.training.gym.api.rest.exception.AccessDeniedException;
-import com.epam.training.gym.model.auth.Credentials;
 import org.junit.jupiter.api.Test;
+
+import java.security.Principal;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class AccessCheckerTest {
 
-    private static final Credentials EMILY = new Credentials("Emily.Johnson", "secret");
+    private static final Principal EMILY = () -> "Emily.Johnson";
 
     @Test
     void requireOwner_sameUser_passes() {

@@ -10,6 +10,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
@@ -22,15 +24,22 @@ public class TraineeDaoImpl implements TraineeDao {
     private static final Logger log = LoggerFactory.getLogger(TraineeDaoImpl.class);
 
     private EntityManager entityManager;
+    private PasswordEncoder passwordEncoder;
 
     @PersistenceContext
     public void setEntityManager(EntityManager entityManager) {
         this.entityManager = entityManager;
     }
 
+    @Autowired
+    public void setPasswordEncoder(PasswordEncoder passwordEncoder) {
+        this.passwordEncoder = passwordEncoder;
+    }
+
     @Override
     public Trainee save(Trainee trainee) {
         TraineeEntity entity = TraineeEntityMapper.toNewEntity(trainee);
+        entity.getUser().setPassword(passwordEncoder.encode(trainee.getUser().getPassword()));
         entityManager.persist(entity);       // the trainee's user is saved too: cascade = ALL
         log.debug("Trainee saved: id={}", entity.getId());
 

@@ -10,6 +10,9 @@ import java.time.LocalDate;
 /** Builders of not yet saved entities for DAO tests. */
 public final class TestEntities {
 
+    /** BCrypt hash of "abcde12345". */
+    public static final String PASSWORD_HASH = "$2a$10$CAm2tr7z69fdQNUSt3xh5ueTfzgTNwzRZf1susr9OgOZCrRjz1Klq";
+
     private TestEntities() {
     }
 
@@ -18,7 +21,7 @@ public final class TestEntities {
                 .firstName(firstName)
                 .lastName(lastName)
                 .username(username)
-                .password("abcde12345")
+                .password(PASSWORD_HASH)
                 .isActive(true)
                 .build();
     }

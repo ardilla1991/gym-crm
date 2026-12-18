@@ -8,6 +8,8 @@ import com.epam.training.gym.model.User;
 import com.epam.training.gym.persistence.entity.UserEntity;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+
 class UserEntityMapperTest {
 
     @Test
@@ -15,6 +17,7 @@ class UserEntityMapperTest {
         UserEntity entity = UserEntity.builder()
                 .id(7L).firstName("John").lastName("Smith")
                 .username("John.Smith").password("Hq5sW1dF6y").isActive(true)
+                .failedLogins(2).blockedUntil(Instant.parse("2026-11-25T10:05:00Z"))
                 .build();
 
         User model = UserEntityMapper.toModel(entity);
@@ -25,6 +28,8 @@ class UserEntityMapperTest {
         assertEquals("John.Smith", model.getUsername());
         assertNull(model.getPassword());             // a model read from the database never carries the password
         assertTrue(model.isActive());
+        assertEquals(2, model.getFailedLogins());
+        assertEquals(Instant.parse("2026-11-25T10:05:00Z"), model.getBlockedUntil());
     }
 
     @Test

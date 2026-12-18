@@ -3,6 +3,9 @@ package com.epam.training.gym.persistence.entity;
 import com.epam.training.gym.model.validation.FieldLimits;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnDefault;
+
+import java.time.Instant;
 
 /**
  * Database row of a user (table "users"): common data of a trainee or a trainer.
@@ -33,11 +36,19 @@ public class UserEntity {
     @Column(name = "username", nullable = false, unique = true)
     private String username;
 
-    /** Excluded from toString() so it never ends up in logs. */
+    /** BCrypt password hash, including the salt. */
     @ToString.Exclude
     @Column(name = "password", nullable = false)
     private String password;
 
     @Column(name = "is_active", nullable = false)
     private boolean isActive;
+
+    // data.sql and existing rows do not set this column
+    @ColumnDefault("0")
+    @Column(name = "failed_logins", nullable = false)
+    private int failedLogins;
+
+    @Column(name = "blocked_until")
+    private Instant blockedUntil;
 }

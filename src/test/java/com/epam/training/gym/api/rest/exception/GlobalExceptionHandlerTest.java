@@ -66,7 +66,7 @@ public class GlobalExceptionHandlerTest {
         // A real violation from a real validator: a blank new password
         Set<ConstraintViolation<ChangePasswordRequest>> violations;
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
-            violations = factory.getValidator().validate(new ChangePasswordRequest(" "));
+            violations = factory.getValidator().validate(new ChangePasswordRequest("oldSecret1", " "));
         }
 
         ResponseEntity<ApiError> response = handler.handleConstraintViolation(
@@ -94,6 +94,13 @@ public class GlobalExceptionHandlerTest {
 
         assertEquals(409, response.getStatusCode().value());
         assertFalse(response.getBody().message().contains("USERS"), response.getBody().message());
+    }
+
+    @Test
+    void handleUserBlocked_returnsTooManyRequestsWithMessage() {
+        ResponseEntity<ApiError> response = handler.handleUserBlocked(new UserBlockedException("User is blocked"));
+
+        assertEquals(new ApiError(429, "Too Many Requests", "User is blocked"), response.getBody());
     }
 
 }

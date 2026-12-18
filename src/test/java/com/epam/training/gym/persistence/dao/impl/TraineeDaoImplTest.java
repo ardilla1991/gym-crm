@@ -10,6 +10,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +33,9 @@ public class TraineeDaoImplTest {
     @Autowired
     private TraineeDao traineeDao;
 
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -49,7 +53,8 @@ public class TraineeDaoImplTest {
         flushAndClear();
 
         assertNull(saved.getUser().getPassword());
-        assertEquals("abcde12345", entityManager.find(UserEntity.class, saved.getUser().getId()).getPassword());
+        assertTrue(passwordEncoder.matches("abcde12345",
+                entityManager.find(UserEntity.class, saved.getUser().getId()).getPassword()));
     }
 
     @Test
@@ -104,7 +109,7 @@ public class TraineeDaoImplTest {
         assertEquals(LocalDate.of(1991, 2, 20), saved.getDateOfBirth());
         assertEquals("2 High Street", saved.getAddress());
         assertEquals("John.Smith", saved.getUser().getUsername());
-        assertEquals("abcde12345", saved.getUser().getPassword());
+        assertEquals(PASSWORD_HASH, saved.getUser().getPassword());
     }
 
     @Test

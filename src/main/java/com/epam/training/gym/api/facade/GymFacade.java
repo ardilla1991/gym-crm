@@ -7,13 +7,16 @@ import com.epam.training.gym.model.TrainingType;
 import com.epam.training.gym.model.auth.Credentials;
 import com.epam.training.gym.model.criteria.TraineeTrainingCriteria;
 import com.epam.training.gym.model.criteria.TrainerTrainingCriteria;
+import com.epam.training.gym.service.TokenRevocationService;
 import com.epam.training.gym.service.TraineeService;
 import com.epam.training.gym.service.TrainerService;
 import com.epam.training.gym.service.TrainingService;
 import com.epam.training.gym.service.UserService;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Single entry point to the gym CRM: delegates every call to the matching service.
@@ -25,15 +28,18 @@ public class GymFacade {
     private final TrainerService trainerService;
     private final TrainingService trainingService;
     private final UserService userService;
+    private final TokenRevocationService tokenRevocationService;
 
     public GymFacade(TraineeService traineeService,
                      TrainerService trainerService,
                      TrainingService trainingService,
-                     UserService userService) {
+                     UserService userService,
+                     TokenRevocationService tokenRevocationService) {
         this.traineeService = traineeService;
         this.trainerService = trainerService;
         this.trainingService = trainingService;
         this.userService = userService;
+        this.tokenRevocationService = tokenRevocationService;
     }
 
     public Trainee createTrainee(Trainee trainee) {
@@ -48,66 +54,88 @@ public class GymFacade {
         return trainerService.matchCredentials(credentials);
     }
 
-    public void changeTraineeActiveStatus(Credentials credentials, boolean active) {
-        traineeService.changeActiveStatus(credentials, active);
+    public void changeTraineeActiveStatus(String username, boolean active) {
+        traineeService.changeActiveStatus(username, active);
     }
 
-    public void changeTrainerActiveStatus(Credentials credentials, boolean active) {
-        trainerService.changeActiveStatus(credentials, active);
+    public void changeTrainerActiveStatus(String username, boolean active) {
+        trainerService.changeActiveStatus(username, active);
     }
 
-    public Trainee getTraineeProfile(Credentials credentials, String username) {
-        return traineeService.getProfile(credentials, username);
+    public Trainee getTraineeProfile(String username) {
+        return traineeService.getProfile(username);
     }
 
-    public Trainer getTrainerProfile(Credentials credentials, String username) {
-        return trainerService.getProfile(credentials, username);
+    public Trainer getTrainerProfile(String username) {
+        return trainerService.getProfile(username);
     }
 
     public Trainer createTrainer(Trainer trainer) {
         return trainerService.create(trainer);
     }
 
-    public Trainee updateTrainee(Credentials credentials, Trainee newData) {
-        return traineeService.update(credentials, newData);
+    public Trainee updateTrainee(String username, Trainee newData) {
+        return traineeService.update(username, newData);
     }
 
-    public Trainer updateTrainer(Credentials credentials, Trainer newData) {
-        return trainerService.update(credentials, newData);
+    public Trainer updateTrainer(String username, Trainer newData) {
+        return trainerService.update(username, newData);
     }
 
-    public void deleteTrainee(Credentials credentials) {
-        traineeService.delete(credentials);
+    public void deleteTrainee(String username) {
+        traineeService.delete(username);
     }
 
-    public List<Training> getTraineeTrainings(Credentials credentials, TraineeTrainingCriteria criteria) {
-        return traineeService.getTrainings(credentials, criteria);
+    public List<Training> getTraineeTrainings(String username, TraineeTrainingCriteria criteria) {
+        return traineeService.getTrainings(username, criteria);
     }
 
-    public List<Training> getTrainerTrainings(Credentials credentials, TrainerTrainingCriteria criteria) {
-        return trainerService.getTrainings(credentials, criteria);
+    public List<Training> getTrainerTrainings(String username, TrainerTrainingCriteria criteria) {
+        return trainerService.getTrainings(username, criteria);
     }
 
-    public Training addTraining(Credentials traineeCredentials, String trainerUsername, Training training) {
-        return trainingService.addTraining(traineeCredentials, trainerUsername, training);
+    public Training addTraining(String traineeUsername, String trainerUsername, Training training) {
+        return trainingService.addTraining(traineeUsername, trainerUsername, training);
     }
 
-    public List<Trainer> getUnassignedTrainers(Credentials credentials) {
-        return traineeService.getUnassignedTrainers(credentials);
+    public List<Trainer> getUnassignedTrainers(String username) {
+        return traineeService.getUnassignedTrainers(username);
     }
 
-    public List<Trainer> updateTraineeTrainers(Credentials credentials, List<String> trainerUsernames) {
-        return traineeService.updateTrainers(credentials, trainerUsernames);
+    public List<Trainer> updateTraineeTrainers(String username, List<String> trainerUsernames) {
+        return traineeService.updateTrainers(username, trainerUsernames);
     }
 
-    /** Change Login: for a trainee or a trainer. */
     public void changePassword(Credentials credentials, String newPassword) {
         userService.changePassword(credentials, newPassword);
     }
 
-    /** Get Training types. */
-    public List<TrainingType> getTrainingTypes(Credentials credentials) {
-        return trainingService.getTrainingTypes(credentials);
+    public Optional<Long> findUserId(String username) {
+        return userService.findId(username);
+    }
+
+    public boolean isUserBlocked(String username) {
+        return userService.isBlocked(username);
+    }
+
+    public void loginFailed(String username) {
+        userService.loginFailed(username);
+    }
+
+    public void loginSucceeded(String username) {
+        userService.loginSucceeded(username);
+    }
+
+    public void revokeToken(String username, String tokenId, Instant expiresAt) {
+        tokenRevocationService.revoke(username, tokenId, expiresAt);
+    }
+
+    public boolean isTokenRevoked(String tokenId) {
+        return tokenRevocationService.isRevoked(tokenId);
+    }
+
+    public List<TrainingType> getTrainingTypes() {
+        return trainingService.getTrainingTypes();
     }
 
 }

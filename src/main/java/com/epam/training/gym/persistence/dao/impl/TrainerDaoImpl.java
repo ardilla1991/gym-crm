@@ -9,6 +9,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
@@ -21,10 +23,16 @@ public class TrainerDaoImpl implements TrainerDao {
     private static final Logger log = LoggerFactory.getLogger(TrainerDaoImpl.class);
 
     private EntityManager entityManager;
+    private PasswordEncoder passwordEncoder;
 
     @PersistenceContext
     public void setEntityManager(EntityManager entityManager) {
         this.entityManager = entityManager;
+    }
+
+    @Autowired
+    public void setPasswordEncoder(PasswordEncoder passwordEncoder) {
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -32,6 +40,7 @@ public class TrainerDaoImpl implements TrainerDao {
         TrainingTypeEntity specialization =
                 entityManager.getReference(TrainingTypeEntity.class, trainer.getSpecialization().getId());
         TrainerEntity entity = TrainerEntityMapper.toNewEntity(trainer, specialization);
+        entity.getUser().setPassword(passwordEncoder.encode(trainer.getUser().getPassword()));
         entityManager.persist(entity);
         log.debug("Trainer saved: id={}", entity.getId());
 

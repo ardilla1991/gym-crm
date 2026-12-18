@@ -4,7 +4,6 @@ import com.epam.training.gym.metrics.GymMetrics;
 import com.epam.training.gym.model.Trainee;
 import com.epam.training.gym.model.Trainer;
 import com.epam.training.gym.model.Training;
-import com.epam.training.gym.model.auth.Credentials;
 import com.epam.training.gym.model.criteria.TraineeTrainingCriteria;
 import com.epam.training.gym.persistence.dao.TraineeDao;
 import com.epam.training.gym.persistence.dao.TrainerDao;
@@ -95,9 +94,8 @@ public class TraineeServiceImpl extends AbstractProfileService<Trainee>
 
     @Override
     @Transactional
-    public Trainee update(Credentials credentials, Trainee newData) {
-        // Loads the trainee with the trainers list: the response returns the whole profile
-        Trainee trainee = authenticateWithDetails(credentials);
+    public Trainee update(String username, Trainee newData) {
+        Trainee trainee = getProfileWithDetails(username);
         entityValidator.validate(newData);
 
         // Only these fields come from the caller; id, username and password stay as they are
@@ -108,44 +106,44 @@ public class TraineeServiceImpl extends AbstractProfileService<Trainee>
         trainee.setAddress(newData.getAddress());
 
         traineeDao.update(trainee);
-        log.info("Trainee profile updated: username={}", credentials.username());
+        log.info("Trainee profile updated: username={}", username);
 
         return trainee;
     }
 
     @Override
     @Transactional
-    public void delete(Credentials credentials) {
-        traineeDao.delete(authenticate(credentials));
-        log.info("Trainee deleted: username={}", credentials.username());
+    public void delete(String username) {
+        traineeDao.delete(getRequiredProfile(username));
+        log.info("Trainee deleted: username={}", username);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<Training> getTrainings(Credentials credentials, TraineeTrainingCriteria criteria) {
-        authenticate(credentials);
+    public List<Training> getTrainings(String username, TraineeTrainingCriteria criteria) {
+        getRequiredProfile(username);
         TraineeTrainingCriteria filters = criteria != null ? criteria : TraineeTrainingCriteria.builder().build();
         TrainingPeriodValidator.validate(filters.fromDate(), filters.toDate());
-        List<Training> trainings = trainingDao.findTraineeTrainings(credentials.username(), filters);
-        log.info("Trainee trainings found: username={}, count={}", credentials.username(), trainings.size());
+        List<Training> trainings = trainingDao.findTraineeTrainings(username, filters);
+        log.info("Trainee trainings found: username={}, count={}", username, trainings.size());
 
         return trainings;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<Trainer> getUnassignedTrainers(Credentials credentials) {
-        authenticate(credentials);
-        List<Trainer> trainers = trainerDao.findActiveNotAssignedToTrainee(credentials.username());
-        log.info("Unassigned trainers found: username={}, count={}", credentials.username(), trainers.size());
+    public List<Trainer> getUnassignedTrainers(String username) {
+        getRequiredProfile(username);
+        List<Trainer> trainers = trainerDao.findActiveNotAssignedToTrainee(username);
+        log.info("Unassigned trainers found: username={}, count={}", username, trainers.size());
 
         return trainers;
     }
 
     @Override
     @Transactional
-    public List<Trainer> updateTrainers(Credentials credentials, List<String> trainerUsernames) {
-        Trainee trainee = authenticate(credentials);
+    public List<Trainer> updateTrainers(String username, List<String> trainerUsernames) {
+        Trainee trainee = getRequiredProfile(username);
 
         Set<String> requested = validTrainerUsernames(trainerUsernames);
         List<Trainer> trainers = trainerDao.findByUsernames(requested);
@@ -155,7 +153,7 @@ public class TraineeServiceImpl extends AbstractProfileService<Trainee>
         }
 
         traineeDao.replaceTrainers(trainee, trainers);
-        log.info("Trainee trainers updated: username={}, trainers={}", credentials.username(), trainerUsernames);
+        log.info("Trainee trainers updated: username={}, trainers={}", username, trainerUsernames);
 
         return trainers;
     }

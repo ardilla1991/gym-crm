@@ -1,5 +1,5 @@
 -- Executed by Hibernate right after the tables are created (see application.yml).
--- One statement per line.
+-- One statement per line. Passwords are BCrypt hashes; the plain ones are in README.
 
 -- Training types: a constant list, ids are fixed.
 INSERT INTO training_type (id, training_type_name) VALUES (1, 'FITNESS');
@@ -9,17 +9,17 @@ INSERT INTO training_type (id, training_type_name) VALUES (4, 'STRETCHING');
 INSERT INTO training_type (id, training_type_name) VALUES (5, 'RESISTANCE');
 
 -- Trainees
-INSERT INTO users (first_name, last_name, username, password, is_active) VALUES ('Emily', 'Johnson', 'Emily.Johnson', 'Hq5sW1dF6y', true);
+INSERT INTO users (first_name, last_name, username, password, is_active) VALUES ('Emily', 'Johnson', 'Emily.Johnson', '$2a$10$5DJWBd46hAHFd8RBWiiCn.W3fUH17BDkl8kQ2mZHNE/.KDAyWvn8.', true);
 INSERT INTO trainee (date_of_birth, address, user_id) VALUES ('1995-04-12', '12 Oak Street, Boston', (SELECT id FROM users WHERE username = 'Emily.Johnson'));
 
-INSERT INTO users (first_name, last_name, username, password, is_active) VALUES ('Michael', 'Brown', 'Michael.Brown', 'Jp2gK8mT4n', true);
+INSERT INTO users (first_name, last_name, username, password, is_active) VALUES ('Michael', 'Brown', 'Michael.Brown', '$2a$10$bcayrXX08b0twtZSblotuOp4ks496ha7OTH9W4jnFO0sKW6Bu.Pxm', true);
 INSERT INTO trainee (date_of_birth, address, user_id) VALUES ('1990-09-30', '45 Pine Avenue, Chicago', (SELECT id FROM users WHERE username = 'Michael.Brown'));
 
 -- Trainers
-INSERT INTO users (first_name, last_name, username, password, is_active) VALUES ('David', 'Miller', 'David.Miller', 'Xk3mP9qL2w', true);
+INSERT INTO users (first_name, last_name, username, password, is_active) VALUES ('David', 'Miller', 'David.Miller', '$2a$10$h74/EHm8rWJUrvugNrQGdOf1eFNbacDN9jKgcoo9I7lwKmg.70xna', true);
 INSERT INTO trainer (specialization_id, user_id) VALUES (2, (SELECT id FROM users WHERE username = 'David.Miller'));
 
-INSERT INTO users (first_name, last_name, username, password, is_active) VALUES ('Jessica', 'Wilson', 'Jessica.Wilson', 'Rt7vN4bZ8c', true);
+INSERT INTO users (first_name, last_name, username, password, is_active) VALUES ('Jessica', 'Wilson', 'Jessica.Wilson', '$2a$10$HpAU6e/eIp0G5lN4/b/a.ukXYxk9XtCVrJWNovI0lCdi6dlrRYCVG', true);
 INSERT INTO trainer (specialization_id, user_id) VALUES (1, (SELECT id FROM users WHERE username = 'Jessica.Wilson'));
 
 -- Trainee-trainer assignments

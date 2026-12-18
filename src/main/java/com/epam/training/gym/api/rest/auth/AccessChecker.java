@@ -1,7 +1,8 @@
 package com.epam.training.gym.api.rest.auth;
 
 import com.epam.training.gym.api.rest.exception.AccessDeniedException;
-import com.epam.training.gym.model.auth.Credentials;
+
+import java.security.Principal;
 
 public final class AccessChecker {
 
@@ -12,10 +13,9 @@ public final class AccessChecker {
      * @param username the user whose data the request changes: from the path or the request body
      * @throws AccessDeniedException if it is not the signed-in user
      */
-    public static void requireOwner(Credentials credentials, String username) {
-        if (!credentials.username().equals(username)) {
-            throw new AccessDeniedException(
-                    "User " + credentials.username() + " can not change data of " + username);
+    public static void requireOwner(Principal principal, String username) {
+        if (!principal.getName().equals(username)) {
+            throw new AccessDeniedException("User " + principal.getName() + " can not change data of " + username);
         }
     }
 }
