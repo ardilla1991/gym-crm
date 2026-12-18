@@ -7,7 +7,7 @@ JPA with Hibernate, H2 or PostgreSQL. Requirements: JDK 21, Maven 3.9+; optional
 
 ## Layers
 
-One Maven module; the layers are packages.
+Maven modules: `gym-crm` (this service), `trainer-workload` (workload microservice), `discovery` (Eureka server). In `gym-crm` the layers are packages.
 
 | Package       | What is there                                                             | Works with                      |
 |---------------|---------------------------------------------------------------------------|---------------------------------|
@@ -17,21 +17,21 @@ One Maven module; the layers are packages.
 | `persistence` | DAOs; JPA entities and mappers                                            | models outside, entities inside |
 | `model`       | models: Lombok and validation, no JPA                                     | —                               |
 
-`GymApplication` (the root package) starts Spring Boot. Settings: `src/main/resources/application.yml`.
+`GymApplication` (the root package) starts Spring Boot. Settings: `gym-crm/src/main/resources/application.yml`.
 
 ## Run
 
-Each environment is a Spring profile with its own database (`src/main/resources/application-<profile>.yml`).
+Each environment is a Spring profile with its own database (`gym-crm/src/main/resources/application-<profile>.yml`).
 
 **local** (default): H2 in memory, data from `db/data.sql` on every start.
 ```powershell
-mvn spring-boot:run
+mvn spring-boot:run -pl gym-crm
 ```
 
 **dev**: PostgreSQL in Docker.
 ```powershell
 docker compose up -d postgres
-mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
+mvn spring-boot:run -pl gym-crm "-Dspring-boot.run.profiles=dev"
 ```
 First start on an empty database: add `"-Dspring-boot.run.arguments=--spring.jpa.hibernate.ddl-auto=create"`.
 
@@ -42,7 +42,7 @@ $env:DB_URL="jdbc:postgresql://localhost:5432/gym_crm"
 $env:DB_USERNAME="gym"
 $env:DB_PASSWORD="gym"
 $env:JWT_SECRET="at-least-32-characters-long-secret"
-mvn spring-boot:run "-Dspring-boot.run.profiles=stg"
+mvn spring-boot:run -pl gym-crm "-Dspring-boot.run.profiles=stg"
 ```
 
 stg and prod only validate the schema. A database created before the security changes needs these first:
@@ -96,7 +96,7 @@ Every error has the body `{"status": 404, "error": "Not Found", "message": "..."
 
 ## Logging
 
-Logback, `src/main/resources/logback.xml`: the format, the default log levels, the output (console and `logs/gym-crm.log`).
+Logback, `gym-crm/src/main/resources/logback.xml`: the format, the default log levels, the output (console and `logs/gym-crm.log`).
 A profile overrides them in `application-<profile>.yml`.
 
 - Every call gets a transactionId (from the `X-Transaction-Id` header or a new UUID); it is in every log line of the call
@@ -111,7 +111,7 @@ A profile overrides them in `application-<profile>.yml`.
 mvn clean install
 ```
 
-Coverage report: `target/site/jacoco/index.html`.
+Coverage report: `gym-crm/target/site/jacoco/index.html`.
 
 ## Decisions
 

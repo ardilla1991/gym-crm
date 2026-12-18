@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: trainer-workload
+
+server:
+  port: 8081
