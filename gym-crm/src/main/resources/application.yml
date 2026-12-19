@@ -3,6 +3,14 @@ spring:
     name: gym-crm
   profiles:
     default: local
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            # A slow microservice must not hold the request of the user
+            connect-timeout: 2000
+            read-timeout: 2000
   jpa:
     # Entities are loaded only inside the service transactions, not while the response is written
     open-in-view: false
@@ -25,3 +33,7 @@ gym:
     # Signs the tokens (HS256: at least 32 characters); stg and prod take it only from JWT_SECRET
     secret: ${JWT_SECRET:local-development-secret-not-for-production}
     lifetime: 1h
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}

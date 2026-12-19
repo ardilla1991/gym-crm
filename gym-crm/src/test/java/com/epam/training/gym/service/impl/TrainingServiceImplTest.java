@@ -9,6 +9,7 @@ import com.epam.training.gym.persistence.dao.TrainingTypeDao;
 import com.epam.training.gym.service.TraineeService;
 import com.epam.training.gym.service.exception.EntityNotFoundException;
 import com.epam.training.gym.service.exception.InvalidStateException;
+import com.epam.training.gym.service.event.TrainingWorkloadEvent;
 import com.epam.training.gym.service.validation.EntityValidator;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -53,6 +55,9 @@ public class TrainingServiceImplTest {
     @Mock
     private GymMetrics gymMetrics;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private TrainingServiceImpl trainingService;
 
@@ -87,6 +92,7 @@ public class TrainingServiceImplTest {
         assertSame(trainer, training.getTrainer());
         assertSame(yogaFromDb, training.getTrainingType());
         assertSame(saved, result);
+        verify(eventPublisher).publishEvent(new TrainingWorkloadEvent(training, ActionType.ADD));
         verify(entityValidator).validate(training);
         verify(gymMetrics).trainingAdded();
     }

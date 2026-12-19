@@ -4,3 +4,9 @@ spring:
 
 server:
   port: 8761
+
+eureka:
+  client:
+    # The server does not register itself and has no other server to take the registry from
+    register-with-eureka: false
+    fetch-registry: false

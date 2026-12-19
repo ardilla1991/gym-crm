@@ -1,6 +1,7 @@
 package com.epam.training.gym.service.impl;
 
 import com.epam.training.gym.metrics.GymMetrics;
+import com.epam.training.gym.model.ActionType;
 import com.epam.training.gym.model.Trainee;
 import com.epam.training.gym.model.Trainer;
 import com.epam.training.gym.model.Training;
@@ -11,12 +12,14 @@ import com.epam.training.gym.persistence.dao.TrainingDao;
 import com.epam.training.gym.persistence.dao.TrainingTypeDao;
 import com.epam.training.gym.service.TraineeService;
 import com.epam.training.gym.service.TrainingService;
+import com.epam.training.gym.service.event.TrainingWorkloadEvent;
 import com.epam.training.gym.service.exception.EntityNotFoundException;
 import com.epam.training.gym.service.exception.InvalidStateException;
 import com.epam.training.gym.service.validation.EntityValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +37,7 @@ public class TrainingServiceImpl implements TrainingService {
     private TrainingTypeDao trainingTypeDao;
     private EntityValidator entityValidator;
     private GymMetrics gymMetrics;
+    private ApplicationEventPublisher eventPublisher;
 
     @Autowired
     public void setTraineeService(TraineeService traineeService) {
@@ -70,6 +74,11 @@ public class TrainingServiceImpl implements TrainingService {
         this.gymMetrics = gymMetrics;
     }
 
+    @Autowired
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
+
     @Override
     @Transactional
     public Training addTraining(String traineeUsername, String trainerUsername, Training training) {
@@ -91,6 +100,7 @@ public class TrainingServiceImpl implements TrainingService {
         Training saved = trainingDao.save(training);
         log.info("Training added: id={}, trainee={}, trainer={}", saved.getId(), traineeUsername, trainerUsername);
         gymMetrics.trainingAdded();
+        eventPublisher.publishEvent(new TrainingWorkloadEvent(training, ActionType.ADD));
 
         return saved;
     }
