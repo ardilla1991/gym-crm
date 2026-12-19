@@ -248,8 +248,16 @@ public class GymApplicationTest {
     }
 
     @Test
-    void logout_withoutToken_hasNothingToSignOut() throws Exception {
-        assertEquals(204, send("POST", TestPaths.LOGOUT, null, null).statusCode());
+    void logout_withoutToken_isUnauthorized() throws Exception {
+        HttpResponse<String> response = send("POST", TestPaths.LOGOUT, null, null);
+
+        assertEquals(401, response.statusCode());
+        assertEquals("Authentication required", JSON.readTree(response.body()).get("message").asString());
+    }
+
+    @Test
+    void logout_invalidToken_isUnauthorized() throws Exception {
+        assertEquals(401, send("POST", TestPaths.LOGOUT, "Bearer not-a-token", null).statusCode());
     }
 
     @Test
