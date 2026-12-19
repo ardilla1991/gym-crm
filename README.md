@@ -87,7 +87,7 @@ the other calls work only for your own username (or `traineeUsername` in the bod
   It holds the user id: after the profile is deleted it gives 401, even when a new user gets the same username.
 - A missing or wrong token gives 401 before any 400 or 403. Password change takes the old password in the body.
 - A blocked user gets 429 even with the right password; the block is stored in `users`, so a restart keeps it.
-- Logout answers 204, also without a valid token, and puts the token id into `revoked_tokens`; other tokens keep working.
+- Logout needs a valid token (401 without it), answers 204 and puts the token id into `revoked_tokens`; other tokens keep working.
 - CORS: origins from `gym.cors.allowed-origins` (default `http://localhost:3000`; env `CORS_ALLOWED_ORIGINS`, comma-separated).
 
 ## Errors
