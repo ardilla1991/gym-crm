@@ -15,8 +15,10 @@ spring:
             read-timeout: 2000
     circuitbreaker:
       resilience4j:
-        # The Feign timeouts already limit a call; the time limiter would run it in another thread without the log context
+        # The call runs in the thread of the request: the Bearer interceptor and the log need its context.
+        # The Feign timeouts already limit a call, so the time limiter is not needed
         disable-time-limiter: true
+        disable-thread-pool: true
   jpa:
     # Entities are loaded only inside the service transactions, not while the response is written
     open-in-view: false
@@ -48,7 +50,6 @@ resilience4j:
   circuitbreaker:
     configs:
       default:
-        # Opens when half of the last 5 calls failed (after at least 3 calls) and tries again after 10 seconds
         sliding-window-size: 5
         minimum-number-of-calls: 3
         failure-rate-threshold: 50

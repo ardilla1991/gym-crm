@@ -11,3 +11,8 @@ eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+
+gym:
+  jwt:
+    # The same secret as in gym-crm: the microservice checks the tokens of its users
+    secret: ${JWT_SECRET:local-development-secret-not-for-production}
