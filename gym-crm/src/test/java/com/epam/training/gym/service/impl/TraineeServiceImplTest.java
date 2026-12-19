@@ -12,6 +12,7 @@ import com.epam.training.gym.service.auth.UserAuthenticator;
 import com.epam.training.gym.service.exception.EntityNotFoundException;
 import com.epam.training.gym.service.exception.InvalidInputException;
 import com.epam.training.gym.service.exception.InvalidStateException;
+import com.epam.training.gym.service.event.TrainingWorkloadEvent;
 import com.epam.training.gym.service.generator.NewUserDataGenerator;
 import com.epam.training.gym.service.validation.EntityValidator;
 import jakarta.validation.ConstraintViolationException;
@@ -24,6 +25,7 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -57,6 +59,9 @@ public class TraineeServiceImplTest {
 
     @Mock
     private UserDao userDao;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @Mock
     private UserAuthenticator userAuthenticator;
@@ -303,6 +308,19 @@ public class TraineeServiceImplTest {
         traineeService.delete(USERNAME);
 
         verify(traineeDao).delete(trainee);
+    }
+
+    @Test
+    void delete_traineeWithTrainings_publishesDeleteEventForEachTraining() {
+        ownProfile(true);
+        Training first = training("Morning yoga");
+        Training second = training("Evening yoga");
+        when(trainingDao.findTraineeTrainings(eq(USERNAME), any())).thenReturn(List.of(first, second));
+
+        traineeService.delete(USERNAME);
+
+        verify(eventPublisher).publishEvent(new TrainingWorkloadEvent(first, ActionType.DELETE));
+        verify(eventPublisher).publishEvent(new TrainingWorkloadEvent(second, ActionType.DELETE));
     }
 
     @Test

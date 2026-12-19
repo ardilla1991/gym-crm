@@ -1,6 +1,7 @@
 package com.epam.training.gym.service.impl;
 
 import com.epam.training.gym.metrics.GymMetrics;
+import com.epam.training.gym.model.ActionType;
 import com.epam.training.gym.model.Trainee;
 import com.epam.training.gym.model.Trainer;
 import com.epam.training.gym.model.Training;
@@ -9,12 +10,14 @@ import com.epam.training.gym.persistence.dao.TraineeDao;
 import com.epam.training.gym.persistence.dao.TrainerDao;
 import com.epam.training.gym.persistence.dao.TrainingDao;
 import com.epam.training.gym.service.TraineeService;
+import com.epam.training.gym.service.event.TrainingWorkloadEvent;
 import com.epam.training.gym.service.exception.EntityNotFoundException;
 import com.epam.training.gym.service.exception.InvalidInputException;
 import com.epam.training.gym.service.generator.NewUserDataGenerator;
 import com.epam.training.gym.service.validation.EntityValidator;
 import com.epam.training.gym.service.validation.TrainingPeriodValidator;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +36,7 @@ public class TraineeServiceImpl extends AbstractProfileService<Trainee>
     private NewUserDataGenerator newUserDataGenerator;
     private EntityValidator entityValidator;
     private GymMetrics gymMetrics;
+    private ApplicationEventPublisher eventPublisher;
 
     public TraineeServiceImpl() {
         super("Trainee");
@@ -66,6 +70,11 @@ public class TraineeServiceImpl extends AbstractProfileService<Trainee>
     @Autowired
     public void setGymMetrics(GymMetrics gymMetrics) {
         this.gymMetrics = gymMetrics;
+    }
+
+    @Autowired
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -114,7 +123,11 @@ public class TraineeServiceImpl extends AbstractProfileService<Trainee>
     @Override
     @Transactional
     public void delete(String username) {
-        traineeDao.delete(getRequiredProfile(username));
+        Trainee trainee = getRequiredProfile(username);
+        // The trainings are deleted with the trainee: the workload of their trainers must be reduced
+        List<Training> trainings = trainingDao.findTraineeTrainings(username, TraineeTrainingCriteria.builder().build());
+        traineeDao.delete(trainee);
+        trainings.forEach(training -> eventPublisher.publishEvent(new TrainingWorkloadEvent(training, ActionType.DELETE)));
         log.info("Trainee deleted: username={}", username);
     }
 
