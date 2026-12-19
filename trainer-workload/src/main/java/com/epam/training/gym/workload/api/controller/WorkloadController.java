@@ -1,0 +1,30 @@
+package com.epam.training.gym.workload.api.controller;
+
+import com.epam.training.gym.workload.api.dto.MonthlyWorkloadResponse;
+import com.epam.training.gym.workload.api.dto.WorkloadRequest;
+import com.epam.training.gym.workload.api.mapper.WorkloadMapper;
+import com.epam.training.gym.workload.service.TrainerWorkloadService;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/workloads")
+public class WorkloadController {
+
+    private final TrainerWorkloadService service;
+
+    public WorkloadController(TrainerWorkloadService service) {
+        this.service = service;
+    }
+
+    @PostMapping
+    public void update(@Valid @RequestBody WorkloadRequest request) {
+        service.update(WorkloadMapper.toModel(request));
+    }
+
+    @GetMapping("/{username}/{year}/{month}")
+    public MonthlyWorkloadResponse getMonthly(@PathVariable String username, @PathVariable int year,
+                                              @PathVariable int month) {
+        return new MonthlyWorkloadResponse(username, year, month, service.getMonthlyDuration(username, year, month));
+    }
+}

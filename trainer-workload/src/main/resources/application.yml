@@ -1,6 +1,8 @@
 spring:
   application:
     name: trainer-workload
+  jpa:
+    open-in-view: false
 
 server:
   port: 8081
