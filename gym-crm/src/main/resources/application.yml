@@ -5,12 +5,18 @@ spring:
     default: local
   cloud:
     openfeign:
+      circuitbreaker:
+        enabled: true
       client:
         config:
           default:
             # A slow microservice must not hold the request of the user
             connect-timeout: 2000
             read-timeout: 2000
+    circuitbreaker:
+      resilience4j:
+        # The Feign timeouts already limit a call; the time limiter would run it in another thread without the log context
+        disable-time-limiter: true
   jpa:
     # Entities are loaded only inside the service transactions, not while the response is written
     open-in-view: false
@@ -37,3 +43,13 @@ eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        # Opens when half of the last 5 calls failed (after at least 3 calls) and tries again after 10 seconds
+        sliding-window-size: 5
+        minimum-number-of-calls: 3
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
