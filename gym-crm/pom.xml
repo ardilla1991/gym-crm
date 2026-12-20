@@ -18,6 +18,11 @@
     </properties>
 
     <dependencies>
+        <dependency>
+            <groupId>com.epam.training.gym</groupId>
+            <artifactId>gym-common</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- REST: Spring MVC, embedded Tomcat, Jackson 3 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -7,7 +7,7 @@ JPA with Hibernate, H2 or PostgreSQL. Requirements: JDK 21, Maven 3.9+; optional
 
 ## Layers
 
-Maven modules: `gym-crm` (this service), `trainer-workload` (workload microservice), `discovery` (Eureka server). In `gym-crm` the layers are packages.
+Maven modules: `gym-crm` (this service), `trainer-workload` (workload microservice), `discovery` (Eureka server), `gym-common` (logging shared by both services). In `gym-crm` the layers are packages.
 
 | Package       | What is there                                                             | Works with                      |
 |---------------|---------------------------------------------------------------------------|---------------------------------|
@@ -24,6 +24,7 @@ Maven modules: `gym-crm` (this service), `trainer-workload` (workload microservi
 Each environment is a Spring profile with its own database (`gym-crm/src/main/resources/application-<profile>.yml`).
 
 **local** (default): H2 in memory, data from `db/data.sql` on every start.
+First build the modules once, so that `gym-common` is available to `-pl`: `mvn install -DskipTests`.
 ```powershell
 mvn spring-boot:run -pl gym-crm
 ```

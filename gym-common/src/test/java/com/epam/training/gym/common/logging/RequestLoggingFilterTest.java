@@ -1,4 +1,4 @@
-package com.epam.training.gym.api.rest.logging;
+package com.epam.training.gym.common.logging;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -14,6 +14,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.servlet.HandlerMapping;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -21,7 +22,8 @@ public class RequestLoggingFilterTest {
 
     private static final String REGISTRATION_JSON = "{\"username\":\"John.Smith\",\"password\":\"secret\"}";
 
-    private final RequestLoggingFilter filter = new RequestLoggingFilter();
+    private final RequestLoggingFilter filter = new RequestLoggingFilter("/api/v1", List.of("/api/v1/login/password"),
+            List.of("password", "oldPassword", "newPassword", "token", "address", "dateOfBirth"));
 
     @Test
     void doFilter_keepsStatusAndResponseBodyForClient() throws Exception {
@@ -77,15 +79,15 @@ public class RequestLoggingFilterTest {
     }
 
     @Test
-    void isPasswordChange_usesTheRouteChosenBySpring() {
+    void isBodyOmitted_usesTheRouteChosenBySpring() {
         // The raw URI has a path parameter, but Spring chose the password endpoint
         MockHttpServletRequest withPathParameter = new MockHttpServletRequest("PUT", "/api/v1/login/password;probe=1");
         withPathParameter.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/v1/login/password");
         MockHttpServletRequest registration = new MockHttpServletRequest("POST", "/api/v1/trainees");
         registration.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/v1/trainees");
 
-        assertTrue(RequestLoggingFilter.isPasswordChange(withPathParameter));
-        assertFalse(RequestLoggingFilter.isPasswordChange(registration));
+        assertTrue(filter.isBodyOmitted(withPathParameter));
+        assertFalse(filter.isBodyOmitted(registration));
     }
 
     @Test
@@ -95,61 +97,68 @@ public class RequestLoggingFilterTest {
         request.addParameter("password", "Hq5sW1dF6y");
 
         assertEquals("GET /api/v1/trainees/Emily.Johnson/trainings?periodFrom=2026-01-01&password=***",
-                RequestLoggingFilter.endpointForLog(request));
+                filter.endpointForLog(request));
     }
 
     @Test
     void forLog_masksPassword() {
         assertEquals("{\"username\":\"John.Smith\",\"password\":\"***\"}",
-                RequestLoggingFilter.forLog(REGISTRATION_JSON.getBytes(StandardCharsets.UTF_8)));
+                filter.forLog(REGISTRATION_JSON.getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test
     void forLog_masksNewPasswordWithSpaces() {
         assertEquals("{\"newPassword\": \"***\"}",
-                RequestLoggingFilter.forLog("{\"newPassword\": \"s3cret\"}".getBytes(StandardCharsets.UTF_8)));
+                filter.forLog("{\"newPassword\": \"s3cret\"}".getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test
     void forLog_masksTokenAndOldPassword() {
         assertEquals("{\"token\":\"***\",\"oldPassword\":\"***\"}",
-                RequestLoggingFilter.forLog("{\"token\":\"eyJhbGciOi.x.y\",\"oldPassword\":\"s3cret\"}"
+                filter.forLog("{\"token\":\"eyJhbGciOi.x.y\",\"oldPassword\":\"s3cret\"}"
                         .getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test
     void forLog_masksAddressAndDateOfBirth() {
         assertEquals("{\"firstName\":\"Anna\",\"dateOfBirth\":\"***\",\"address\":\"***\"}",
-                RequestLoggingFilter.forLog("{\"firstName\":\"Anna\",\"dateOfBirth\":\"1990-05-12\",\"address\":\"5 Main St\"}"
+                filter.forLog("{\"firstName\":\"Anna\",\"dateOfBirth\":\"1990-05-12\",\"address\":\"5 Main St\"}"
                         .getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test
     void forLog_valueWithEscapedQuotes_isMaskedWhole() {
         assertEquals("{\"address\":\"***\",\"firstName\":\"Anna\"}",
-                RequestLoggingFilter.forLog("{\"address\":\"Street \\\"PRIVATE\\\" 5\",\"firstName\":\"Anna\"}"
+                filter.forLog("{\"address\":\"Street \\\"PRIVATE\\\" 5\",\"firstName\":\"Anna\"}"
                         .getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test
     void forLog_valueCutOffWithoutClosingQuote_isMasked() {
         assertEquals("{\"address\":\"***\"",
-                RequestLoggingFilter.forLog("{\"address\":\"Street PRIVATE".getBytes(StandardCharsets.UTF_8)));
+                filter.forLog("{\"address\":\"Street PRIVATE".getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test
     void forLog_lineBreaks_becomeSpaces() {
-        assertEquals("{ \"a\": 1 }", RequestLoggingFilter.forLog("{\n\"a\": 1\r\n}".getBytes(StandardCharsets.UTF_8)));
+        assertEquals("{ \"a\": 1 }", filter.forLog("{\n\"a\": 1\r\n}".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void forLog_noMaskedFields_keepsBodyAsIs() {
+        RequestLoggingFilter unmasked = new RequestLoggingFilter("/api/v1", List.of(), List.of());
+
+        assertEquals("{\"address\":\"Street 5\"}", unmasked.forLog("{\"address\":\"Street 5\"}".getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test
     void forLog_emptyBody_isDash() {
-        assertEquals("-", RequestLoggingFilter.forLog(new byte[0]));
+        assertEquals("-", filter.forLog(new byte[0]));
     }
 
     @Test
     void forLog_longBody_isCut() {
-        String logged = RequestLoggingFilter.forLog("a".repeat(1500).getBytes(StandardCharsets.UTF_8));
+        String logged = filter.forLog("a".repeat(1500).getBytes(StandardCharsets.UTF_8));
 
         assertEquals(RequestLoggingFilter.MAX_LOGGED_BODY + 3, logged.length());
         assertTrue(logged.endsWith("..."));

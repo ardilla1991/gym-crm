@@ -1,6 +1,5 @@
-package com.epam.training.gym.api.rest.logging;
+package com.epam.training.gym.common.logging;
 
-import com.epam.training.gym.api.rest.ApiPaths;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpFilter;
@@ -15,13 +14,14 @@ import org.springframework.web.util.ContentCachingResponseWrapper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Logs two lines per call under /api/v1: "started" and "completed" with status, duration and bodies.
+ * Logs two lines per call under the configured path: "started" and "completed" with status, duration and bodies.
  * Passwords, tokens and personal data are masked; 4xx are logged as WARN, 5xx as ERROR.
  */
 public class RequestLoggingFilter extends HttpFilter {
@@ -30,17 +30,32 @@ public class RequestLoggingFilter extends HttpFilter {
 
     static final int MAX_LOGGED_BODY = 1000;
 
+    private final String pathPrefix;
+    private final List<String> omittedBodyRoutes;
+    private final List<String> maskedFields;
+    /** The masked fields in a JSON body; null when nothing is masked. */
+    private final Pattern sensitiveField;
+
     /**
-     * Passwords, the token and personal data (address, date of birth) in a JSON body.
-     * The value may hold escaped quotes and may be cut off at MAX_LOGGED_BODY without its closing quote.
+     * @param pathPrefix         only the calls under this path are logged
+     * @param omittedBodyRoutes  routes (as Spring matches them) whose request body is never logged,
+     *                           because JSON can hide a password from the masking regex
+     * @param maskedFields       names of the JSON fields and query parameters whose values are replaced by ***
      */
-    private static final Pattern SENSITIVE_FIELD = Pattern.compile(
-            "(\"(?:password|oldPassword|newPassword|token|address|dateOfBirth)\"\\s*:\\s*)\"(?:\\\\.|[^\"\\\\])*+(?:\"|\\\\?$)");
+    public RequestLoggingFilter(String pathPrefix, List<String> omittedBodyRoutes, List<String> maskedFields) {
+        this.pathPrefix = pathPrefix;
+        this.omittedBodyRoutes = omittedBodyRoutes;
+        this.maskedFields = maskedFields;
+        // The value may hold escaped quotes and may be cut off at MAX_LOGGED_BODY without its closing quote
+        this.sensitiveField = maskedFields.isEmpty() ? null : Pattern.compile(
+                "(\"(?:" + maskedFields.stream().map(Pattern::quote).collect(Collectors.joining("|"))
+                        + ")\"\\s*:\\s*)\"(?:\\\\.|[^\"\\\\])*+(?:\"|\\\\?$)");
+    }
 
     @Override
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
-        if (!request.getRequestURI().startsWith(ApiPaths.API_V1)) {
+        if (!request.getRequestURI().startsWith(pathPrefix)) {
             chain.doFilter(request, response);
             return;
         }
@@ -59,8 +74,8 @@ public class RequestLoggingFilter extends HttpFilter {
         }
     }
 
-    private static void logCall(ContentCachingRequestWrapper request, ContentCachingResponseWrapper response,
-                                long millis) {
+    private void logCall(ContentCachingRequestWrapper request, ContentCachingResponseWrapper response,
+                         long millis) {
         int status = response.getStatus();
         String endpoint = endpointForLog(request);
         Level level = status >= 500 ? Level.ERROR : status >= 400 ? Level.WARN : Level.INFO;
@@ -68,34 +83,40 @@ public class RequestLoggingFilter extends HttpFilter {
         log.atLevel(level).log("REST {} completed: {} in {} ms, request: {}, response: {}",
                 endpoint, status, millis,
                 // JSON can hide a password from the regex (escapes), so this body is never logged
-                isPasswordChange(request) ? "[omitted]" : forLog(request.getContentAsByteArray()),
+                isBodyOmitted(request) ? "[omitted]" : forLog(request.getContentAsByteArray()),
                 forLog(response.getContentAsByteArray()));
     }
 
     /** Uses the route Spring matched, not the raw URI, which may have extras like ";probe=1". */
-    static boolean isPasswordChange(HttpServletRequest request) {
-        return (ApiPaths.LOGIN + "/password").equals(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
+    boolean isBodyOmitted(HttpServletRequest request) {
+        Object route = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        return route != null && omittedBodyRoutes.contains(route);
     }
 
-    /** Method, path and decoded query parameters; parameters named like "password" are masked. */
-    static String endpointForLog(HttpServletRequest request) {
+    /** Method, path and decoded query parameters; parameters named like a masked field are masked. */
+    String endpointForLog(HttpServletRequest request) {
         Map<String, String[]> parameters = request.getParameterMap();
         String query = parameters.isEmpty() ? "" : "?" + parameters.entrySet().stream()
                 .map(parameter -> parameter.getKey() + "="
-                        + (parameter.getKey().toLowerCase(Locale.ROOT).contains("password")
+                        + (isMasked(parameter.getKey())
                                 ? "***" : String.join(",", parameter.getValue())))
                 .collect(Collectors.joining("&"));
         return request.getMethod() + " " + request.getRequestURI() + query;
     }
 
     /** A body as one safe log line: sensitive fields masked, line breaks removed, cut if too long. */
-    static String forLog(byte[] body) {
+    String forLog(byte[] body) {
         if (body.length == 0) {
             return "-";
         }
         String text = new String(body, StandardCharsets.UTF_8).replaceAll("[\\r\\n]+", " ");
-        String masked = SENSITIVE_FIELD.matcher(text).replaceAll("$1\"***\"");
+        String masked = sensitiveField == null ? text : sensitiveField.matcher(text).replaceAll("$1\"***\"");
         return masked.length() > MAX_LOGGED_BODY ? masked.substring(0, MAX_LOGGED_BODY) + "..." : masked;
+    }
+
+    private boolean isMasked(String parameterName) {
+        String name = parameterName.toLowerCase(Locale.ROOT);
+        return maskedFields.stream().anyMatch(field -> name.contains(field.toLowerCase(Locale.ROOT)));
     }
 
 }

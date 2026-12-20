@@ -1,7 +1,7 @@
 package com.epam.training.gym.api.rest.auth;
 
 import com.epam.training.gym.api.rest.ApiPaths;
-import com.epam.training.gym.api.rest.logging.TransactionIdFilter;
+import com.epam.training.gym.common.logging.TransactionIdFilter;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;

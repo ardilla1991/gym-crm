@@ -1,4 +1,4 @@
-package com.epam.training.gym.api.rest.logging;
+package com.epam.training.gym.common.logging;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

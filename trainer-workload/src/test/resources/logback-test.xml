@@ -1,0 +1,8 @@
+<configuration>
+    <!-- Tests only: warnings and errors, no INFO. The application itself uses logback.xml -->
+    <include resource="gym-logback-console.xml"/>
+
+    <root level="WARN">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

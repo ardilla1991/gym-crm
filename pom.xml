@@ -17,6 +17,7 @@
     <packaging>pom</packaging>
 
     <modules>
+        <module>gym-common</module>
         <module>discovery</module>
         <module>gym-crm</module>
         <module>trainer-workload</module>

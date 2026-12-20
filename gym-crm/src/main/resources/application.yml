@@ -34,6 +34,11 @@ management:
     health:
       show-details: always
 gym:
+  logging:
+    # The body of the password change is never logged
+    omitted-body-routes: /api/v1/login/password
+    # Their values in a JSON body and in a query string are replaced by *** in the log
+    masked-fields: password,oldPassword,newPassword,token,address,dateOfBirth
   cors:
     # Web pages from these origins (comma-separated) may call the API from a browser
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
