@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 
 /**
  * Logs two lines per call under the configured path: "started" and "completed" with status, duration and bodies.
- * Passwords, tokens and personal data are masked; 4xx are logged as WARN, 5xx as ERROR.
+ * The configured fields are masked; 4xx are logged as WARN, 5xx as ERROR.
  */
 public class RequestLoggingFilter extends HttpFilter {
 

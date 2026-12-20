@@ -12,7 +12,6 @@
 
     <artifactId>gym-common</artifactId>
 
-    <!-- Code shared by gym-crm and trainer-workload: the transactionId and request logging filters, the logback base -->
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>

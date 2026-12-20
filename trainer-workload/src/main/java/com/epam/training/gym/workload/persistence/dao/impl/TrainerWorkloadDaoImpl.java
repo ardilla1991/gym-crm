@@ -5,6 +5,7 @@ import com.epam.training.gym.workload.persistence.dao.TrainerWorkloadDao;
 import com.epam.training.gym.workload.persistence.entity.TrainerWorkloadEntity;
 import com.epam.training.gym.workload.persistence.mapper.TrainerWorkloadEntityMapper;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 
@@ -26,6 +27,12 @@ public class TrainerWorkloadDaoImpl implements TrainerWorkloadDao {
                 .map(TrainerWorkloadEntityMapper::toModel);
     }
 
+
+    @Override
+    public Optional<TrainerWorkload> findByUsernameForUpdate(String username) {
+        return Optional.ofNullable(entityManager.find(TrainerWorkloadEntity.class, username, LockModeType.PESSIMISTIC_WRITE))
+                .map(TrainerWorkloadEntityMapper::toModel);
+    }
     @Override
     public void save(TrainerWorkload trainer) {
         TrainerWorkloadEntity entity = entityManager.find(TrainerWorkloadEntity.class, trainer.getUsername());

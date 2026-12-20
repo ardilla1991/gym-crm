@@ -29,7 +29,7 @@ public class TrainerWorkloadService {
      */
     @Transactional
     public void update(WorkloadChange change) {
-        TrainerWorkload trainer = trainerWorkloadDao.findByUsername(change.username())
+        TrainerWorkload trainer = trainerWorkloadDao.findByUsernameForUpdate(change.username())
                 .orElseGet(() -> new TrainerWorkload(change.username()));
         trainer.setFirstName(change.firstName());
         trainer.setLastName(change.lastName());

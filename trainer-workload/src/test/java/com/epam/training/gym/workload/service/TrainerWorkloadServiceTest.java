@@ -10,7 +10,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -53,6 +58,26 @@ class TrainerWorkloadServiceTest {
         assertEquals(0, service.getMonthlyDuration(USERNAME, 2026, 1));
     }
 
+
+    @Test
+    void parallelUpdatesOfOneTrainerAreNotLost() throws Exception {
+        // The trainer exists before the threads start: the lock protects an existing row
+        service.update(request(LocalDate.of(2026, 12, 3), 1, ActionType.ADD));
+        ExecutorService pool = Executors.newFixedThreadPool(4);
+        try {
+            List<Future<?>> calls = new ArrayList<>();
+            for (int i = 0; i < 40; i++) {
+                calls.add(pool.submit(() -> service.update(request(LocalDate.of(2026, 12, 3), 1, ActionType.ADD))));
+            }
+            for (Future<?> call : calls) {
+                call.get();
+            }
+        } finally {
+            pool.shutdown();
+        }
+
+        assertEquals(41, service.getMonthlyDuration(USERNAME, 2026, 12));
+    }
     @Test
     void deleteSubtractsDuration() {
         service.update(request(LocalDate.of(2026, 12, 3), 60, ActionType.ADD));

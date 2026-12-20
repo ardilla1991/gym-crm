@@ -74,6 +74,24 @@ curl -u Emily.Johnson:Hq5sW1dF6y http://localhost:8080/api/v1/login
 curl -H "Authorization: Bearer <token from the login response>" http://localhost:8080/api/v1/trainees/Emily.Johnson
 ```
 
+## Microservices
+
+- `discovery`: Eureka server (port 8761); `gym-crm` (8080) and `trainer-workload` (8081) register in it.
+- `trainer-workload` keeps the monthly training minutes of each trainer in an in-memory H2 database (years, months).
+  `POST /api/v1/workloads` takes `username`, `firstName`, `lastName`, `isActive`, `trainingDate`, `trainingDuration` (minutes)
+  and `actionType` (`ADD` or `DELETE`); `GET /api/v1/workloads/{username}/{year}/{month}` returns the month. Parallel updates of one trainer wait for each other.
+- `gym-crm` calls it with Feign (found in Eureka) after the commit: `ADD` when a training is added, `DELETE` for each training
+  of a deleted trainee (the only way a training disappears). Trainings from `data.sql` were never sent, so their `DELETE` stops at 0.
+- Circuit breaker (Resilience4j) with a fallback: if `trainer-workload` is down or slow, the call is skipped with a WARN
+  and the request of the user still succeeds. A skipped update is not retried.
+- Both services check the same JWT: `gym-crm` passes the token of the user on, and `trainer-workload` verifies it
+  with the same `gym.jwt.secret` (`JWT_SECRET`). The secret must be equal in both.
+- The `X-Transaction-Id` of the request goes to `trainer-workload`, so the logs of both services have the same `txId`.
+- Shared code (logging filters, logback base) is in `gym-common`.
+
+Start: `mvn install -DskipTests` once, then `discovery`, `trainer-workload` and `gym-crm` with `mvn spring-boot:run -pl <module>`
+(a new service is visible to the others after ~30 seconds), or all together with Docker: see [DOCKER.md](DOCKER.md).
+
 ## Endpoints
 
 Paths, bodies, query parameters and examples are in Swagger UI; paths start with `/api/v1`.
@@ -103,7 +121,7 @@ A profile overrides them in `application-<profile>.yml`.
 - Every call gets a transactionId (from the `X-Transaction-Id` header or a new UUID); it is in every log line of the call
   and in the response header.
 - Each call to `/api/v1` logs `started` and `completed` with status, duration, request and response; 2xx INFO, 4xx WARN, 5xx ERROR.
-  Passwords, tokens, addresses and dates of birth are masked; the `Authorization` header is not logged.
+  Fields listed in `gym.logging.masked-fields` (passwords, tokens, addresses, dates of birth in `gym-crm`) are masked; the `Authorization` header is not logged.
 - Line breaks in messages become spaces, so client input can not fake a log line.
 
 ## Tests and coverage
