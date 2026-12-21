@@ -54,7 +54,11 @@ public class TrainerWorkloadService {
                 change.username(), change.actionType(), year, month, monthWorkload.getDuration());
     }
 
-    /** Training summary duration of the month in minutes; 0 if the trainer has no trainings in this month. */
+    /**
+     * Training summary duration of the month in minutes; 0 if the trainer has no trainings in this month.
+     * @throws WorkloadNotFoundException if the trainer is unknown
+     * @throws InvalidInputException if the month is not 1-12
+     */
     @Transactional(readOnly = true)
     public int getMonthlyDuration(String username, int year, int month) {
         if (month < 1 || month > 12) {

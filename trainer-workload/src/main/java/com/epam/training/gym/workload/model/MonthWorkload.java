@@ -10,7 +10,6 @@ import lombok.Setter;
 @AllArgsConstructor
 public class MonthWorkload {
 
-    /** Month number, 1-12. */
     private int month;
 
     private int duration;

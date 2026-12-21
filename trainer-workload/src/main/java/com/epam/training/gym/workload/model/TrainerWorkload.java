@@ -6,7 +6,6 @@ import lombok.Setter;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Monthly summary of the trainings of one trainer. */
 @Getter
 @Setter
 public class TrainerWorkload {

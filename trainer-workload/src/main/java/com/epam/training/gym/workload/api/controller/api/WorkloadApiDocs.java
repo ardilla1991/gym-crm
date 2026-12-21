@@ -11,7 +11,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-/** Swagger documentation of WorkloadController: kept apart so that the controller shows only routing and logic. */
 @Tag(name = "Workloads", description = "Monthly training minutes of a trainer")
 @SecurityRequirement(name = ApiDocumentation.BEARER_AUTH)
 public interface WorkloadApiDocs {

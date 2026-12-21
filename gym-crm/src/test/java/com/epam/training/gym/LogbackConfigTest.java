@@ -28,7 +28,6 @@ public class LogbackConfigTest {
         configurator.doConfigure(getClass().getResource("/logback.xml"));
         Logger root = context.getLogger(Logger.ROOT_LOGGER_NAME);
         OutputStreamAppender<ILoggingEvent> console = (OutputStreamAppender<ILoggingEvent>) root.getAppender("CONSOLE");
-        // The review's request: a decoded query parameter with CR LF
         LoggingEvent event = new LoggingEvent(Logger.class.getName(), root, Level.INFO,
                 "REST GET /api/v1/health?q=first\r\nREVIEW-SYNTHETIC-LINE started", null, null);
 
