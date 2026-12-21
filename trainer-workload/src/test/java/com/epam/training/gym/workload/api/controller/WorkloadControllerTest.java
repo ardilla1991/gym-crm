@@ -2,20 +2,27 @@ package com.epam.training.gym.workload.api.controller;
 
 import com.epam.training.gym.workload.api.exception.GlobalExceptionHandler;
 import com.epam.training.gym.workload.service.TrainerWorkloadService;
+import com.epam.training.gym.workload.service.exception.InvalidInputException;
 import com.epam.training.gym.workload.service.exception.WorkloadNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -80,5 +87,41 @@ class WorkloadControllerTest {
         mockMvc.perform(get("/api/v1/workloads/No.Body/2026/12"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "13"})
+    void getReturnsBadRequestWhenServiceRejectsMonth(String month) throws Exception {
+        when(service.getMonthlyDuration(eq("John.Smith"), eq(2026), anyInt()))
+                .thenThrow(new InvalidInputException("month: must be between 1 and 12"));
+
+        mockMvc.perform(get("/api/v1/workloads/John.Smith/2026/" + month))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("month: must be between 1 and 12"));
+
+    }
+
+    @Test
+    void getRejectsYearThatIsNotANumber() throws Exception {
+        mockMvc.perform(get("/api/v1/workloads/John.Smith/abc/12"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid value 'abc' of parameter 'year'"));
+    }
+
+    @Test
+    void unexpectedErrorIsInternalServerErrorWithoutDetails() throws Exception {
+        when(service.getMonthlyDuration("John.Smith", 2026, 12)).thenThrow(new IllegalStateException("secret detail"));
+
+        mockMvc.perform(get("/api/v1/workloads/John.Smith/2026/12"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("Internal server error"));
+    }
+
+    @Test
+    void unsupportedMethodKeepsItsStatusAndAllowHeader() throws Exception {
+        mockMvc.perform(delete("/api/v1/workloads"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().exists("Allow"))
+                .andExpect(jsonPath("$.status").value(405));
     }
 }

@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class SecurityTest {
@@ -49,6 +50,16 @@ class SecurityTest {
     void request_validToken_reachesController() throws Exception {
         // The trainer is unknown: 404 comes from the controller, so the token was accepted
         assertEquals(404, get(token(secret, Instant.now().plusSeconds(60))).statusCode());
+    }
+
+    @Test
+    void openApiDescription_isOpenWithoutToken() throws Exception {
+        HttpResponse<String> response = HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/v3/api-docs")).build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("Trainer Workload API"));
     }
 
     private HttpResponse<String> get(String token) throws Exception {

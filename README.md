@@ -89,6 +89,8 @@ curl -H "Authorization: Bearer <token from the login response>" http://localhost
 - The `X-Transaction-Id` of the request goes to `trainer-workload`, so the logs of both services have the same `txId`.
 - Shared code (logging filters, logback base) is in `gym-common`.
 
+Swagger UI of the microservice: http://localhost:8081/swagger-ui/index.html (Authorize with the token of a Gym CRM user).
+
 Start: `mvn install -DskipTests` once, then `discovery`, `trainer-workload` and `gym-crm` with `mvn spring-boot:run -pl <module>`
 (a new service is visible to the others after ~30 seconds), or all together with Docker: see [DOCKER.md](DOCKER.md).
 

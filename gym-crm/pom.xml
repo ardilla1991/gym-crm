@@ -13,7 +13,6 @@
     <artifactId>gym-crm</artifactId>
 
     <properties>
-        <springdoc.version>3.2.0</springdoc.version>
         <jacoco-maven-plugin.version>0.8.15</jacoco-maven-plugin.version>
     </properties>
 

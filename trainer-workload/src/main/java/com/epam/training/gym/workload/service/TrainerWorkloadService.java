@@ -6,6 +6,7 @@ import com.epam.training.gym.workload.model.TrainerWorkload;
 import com.epam.training.gym.workload.model.WorkloadChange;
 import com.epam.training.gym.workload.model.YearWorkload;
 import com.epam.training.gym.workload.persistence.dao.TrainerWorkloadDao;
+import com.epam.training.gym.workload.service.exception.InvalidInputException;
 import com.epam.training.gym.workload.service.exception.WorkloadNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,6 +57,9 @@ public class TrainerWorkloadService {
     /** Training summary duration of the month in minutes; 0 if the trainer has no trainings in this month. */
     @Transactional(readOnly = true)
     public int getMonthlyDuration(String username, int year, int month) {
+        if (month < 1 || month > 12) {
+            throw new InvalidInputException("month: must be between 1 and 12");
+        }
         TrainerWorkload trainer = trainerWorkloadDao.findByUsername(username)
                 .orElseThrow(() -> new WorkloadNotFoundException(username));
         int duration = trainer.getYears().stream()

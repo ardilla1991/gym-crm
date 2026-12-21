@@ -2,9 +2,12 @@ package com.epam.training.gym.workload.service;
 
 import com.epam.training.gym.workload.model.ActionType;
 import com.epam.training.gym.workload.model.WorkloadChange;
+import com.epam.training.gym.workload.service.exception.InvalidInputException;
 import com.epam.training.gym.workload.service.exception.WorkloadNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -77,6 +80,12 @@ class TrainerWorkloadServiceTest {
         }
 
         assertEquals(41, service.getMonthlyDuration(USERNAME, 2026, 12));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 13})
+    void monthOutOfRangeIsRejected(int month) {
+        assertThrows(InvalidInputException.class, () -> service.getMonthlyDuration(USERNAME, 2026, month));
     }
     @Test
     void deleteSubtractsDuration() {
