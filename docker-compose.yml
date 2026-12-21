@@ -1,4 +1,8 @@
-# Gym CRM with PostgreSQL
+# Gym CRM with PostgreSQL, the Eureka server and the trainer-workload microservice
+x-jwt-secret: &jwt-secret
+  # The same value for gym-crm (signs the tokens) and trainer-workload (checks them)
+  JWT_SECRET: ${JWT_SECRET:-compose-secret-must-have-at-least-32-characters}
+
 services:
   postgres:
     image: postgres:17
@@ -19,14 +23,49 @@ services:
       timeout: 5s
       retries: 10
 
+  discovery:
+    build:
+      context: .
+      args:
+        MODULE: discovery
+    container_name: gym-crm-discovery
+    ports:
+      - "8761:8761"
+    networks:
+      - gym-net
+
+  trainer-workload:
+    build:
+      context: .
+      args:
+        MODULE: trainer-workload
+    container_name: gym-crm-trainer-workload
+    environment:
+      <<: *jwt-secret
+      EUREKA_URL: http://discovery:8761/eureka
+      # Register with the IP address: the container host name is not known to the other services
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    ports:
+      - "8081:8081"
+    networks:
+      - gym-net
+    depends_on:
+      - discovery
+
   app:
-    build: .
+    build:
+      context: .
+      args:
+        MODULE: gym-crm
     container_name: gym-crm-app
     environment:
+      <<: *jwt-secret
       SPRING_PROFILES_ACTIVE: dev
       DB_URL: jdbc:postgresql://postgres:5432/gym_crm
       DB_USERNAME: gym
       DB_PASSWORD: gym
+      EUREKA_URL: http://discovery:8761/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
     ports:
       - "8080:8080"
     networks:
@@ -34,6 +73,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      discovery:
+        condition: service_started
 
 networks:
   gym-net:

@@ -1,0 +1,15 @@
+<configuration>
+
+    <property name="LOG_FILE" value="logs/gym-crm.log"/>
+    <include resource="gym-logback-console.xml"/>
+    <include resource="gym-logback-file.xml"/>
+
+    <logger name="com.epam.training.gym" level="INFO"/>
+    <logger name="org.hibernate.SQL" level="WARN"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+
+</configuration>

@@ -1,0 +1,14 @@
+<configuration>
+
+    <property name="LOG_FILE" value="logs/trainer-workload.log"/>
+    <include resource="gym-logback-console.xml"/>
+    <include resource="gym-logback-file.xml"/>
+
+    <logger name="com.epam.training.gym" level="INFO"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+
+</configuration>
