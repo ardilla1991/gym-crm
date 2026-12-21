@@ -83,7 +83,9 @@ curl -H "Authorization: Bearer <token from the login response>" http://localhost
 - `gym-crm` calls it with Feign (found in Eureka) after the commit: `ADD` when a training is added, `DELETE` for each training
   of a deleted trainee (the only way a training disappears). Trainings from `data.sql` were never sent, so their `DELETE` stops at 0.
 - Circuit breaker (Resilience4j) with a fallback: if `trainer-workload` is down or slow, the call is skipped with a WARN
-  and the request of the user still succeeds. A skipped update is not retried.
+  and the request of the user still succeeds.
+- Limitation: a skipped update is only logged and then lost: it is not retried, and the summary stays wrong until the data is
+  corrected. A real system needs a retry or an outbox table (the event is saved with the training and sent until it succeeds).
 - Both services check the same JWT: `gym-crm` passes the token of the user on, and `trainer-workload` verifies it
   with the same `gym.jwt.secret` (`JWT_SECRET`). The secret must be equal in both.
 - The `X-Transaction-Id` of the request goes to `trainer-workload`, so the logs of both services have the same `txId`.
