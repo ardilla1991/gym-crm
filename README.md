@@ -1,9 +1,10 @@
 # Gym CRM
 
-**Docker task: see [DOCKER.md](DOCKER.md).**
+REST API for a gym CRM on Spring Boot 4 and the `trainer-workload` microservice that counts the monthly training minutes
+of the trainers. Spring MVC on embedded Tomcat, JPA with Hibernate, H2 or PostgreSQL, Eureka, Feign with a circuit breaker, JWT.
+Requirements: JDK 21, Maven 3.9+; optional Docker or a local PostgreSQL.
 
-REST API for a gym CRM on Spring Boot 4: Spring MVC on embedded Tomcat,
-JPA with Hibernate, H2 or PostgreSQL. Requirements: JDK 21, Maven 3.9+; optional Docker or a local PostgreSQL.
+All services in Docker: see [DOCKER.md](DOCKER.md).
 
 ## Layers
 
@@ -18,16 +19,21 @@ Maven modules: `gym-crm` (this service), `trainer-workload` (workload microservi
 | `model`       | models: Lombok and validation, no JPA                                     | —                               |
 
 `GymApplication` (the root package) starts Spring Boot. Settings: `gym-crm/src/main/resources/application.yml`.
+`trainer-workload` has the same layers (`api`, `service`, `persistence`, `model`) and `security` (the JWT check).
 
 ## Run
 
 Each environment is a Spring profile with its own database (`gym-crm/src/main/resources/application-<profile>.yml`).
 
 **local** (default): H2 in memory, data from `db/data.sql` on every start.
-First build the modules once, so that `gym-common` is available to `-pl`: `mvn install -DskipTests`.
+First build the modules once, so that `gym-common` is available to `-pl`; then start the services, each in its own terminal:
 ```powershell
+mvn install -DskipTests
+mvn spring-boot:run -pl discovery
+mvn spring-boot:run -pl trainer-workload
 mvn spring-boot:run -pl gym-crm
 ```
+`gym-crm` alone also works: the calls to the microservice are then skipped (see Microservices). The other profiles below start only `gym-crm`.
 
 **dev**: PostgreSQL in Docker.
 ```powershell
@@ -52,13 +58,18 @@ ALTER TABLE users ADD COLUMN failed_logins integer DEFAULT 0 NOT NULL;
 ALTER TABLE users ADD COLUMN blocked_until timestamp(6) with time zone;
 CREATE TABLE revoked_tokens (token_id varchar(36) PRIMARY KEY, expires_at timestamp(6) with time zone NOT NULL);
 ```
-Its passwords are stored as plain text, so they no longer match: a password hashed with BCrypt has to be set for every user.
+Passwords saved as plain text in such a database are not accepted: set a BCrypt hash for every user.
 
+`gym-crm` (8080):
 - Swagger UI: http://localhost:8080/swagger-ui/index.html (**Authorize**: `basicAuth` with a user below for Login, `bearerAuth` with its token)
 - OpenAPI JSON: http://localhost:8080/v3/api-docs
 - Health check: http://localhost:8080/api/v1/health
 - Actuator health: http://localhost:8080/actuator/health; own checks: `trainingTypes` (all training types are in the database), `memory` (heap used below 90%)
 - Prometheus metrics: http://localhost:8080/actuator/prometheus; own metrics: `gym_registrations_total` (by role), `gym_trainings_added_total`, `gym_authentication_failures_total`
+
+`trainer-workload` (8081), no actuator:
+- Swagger UI: http://localhost:8081/swagger-ui/index.html (**Authorize**: `bearerAuth` with a token from the Login of `gym-crm`)
+- OpenAPI JSON: http://localhost:8081/v3/api-docs
 
 Users from `data.sql`:
 
@@ -76,51 +87,39 @@ curl -H "Authorization: Bearer <token from the login response>" http://localhost
 
 ## Microservices
 
-- `discovery`: Eureka server (port 8761); `gym-crm` (8080) and `trainer-workload` (8081) register in it.
-- `trainer-workload` keeps the monthly training minutes of each trainer in an in-memory H2 database (years, months).
-  `POST /api/v1/workloads` takes `username`, `firstName`, `lastName`, `isActive`, `trainingDate`, `trainingDuration` (minutes)
-  and `actionType` (`ADD` or `DELETE`); `GET /api/v1/workloads/{username}/{year}/{month}` returns the month. Parallel updates of one trainer wait for each other.
-- `gym-crm` calls it with Feign (found in Eureka) after the commit: `ADD` when a training is added, `DELETE` for each training
-  of a deleted trainee (the only way a training disappears). Trainings from `data.sql` were never sent, so their `DELETE` stops at 0.
-- Circuit breaker (Resilience4j) with a fallback: if `trainer-workload` is down or slow, the call is skipped with a WARN
-  and the request of the user still succeeds.
+Ports: `discovery` 8761, `gym-crm` 8080, `trainer-workload` 8081.
+A new service is visible to the others after ~30 seconds. The timeout and the circuit breaker of the call are set in `gym-crm/src/main/resources/application.yml`; `JWT_SECRET` must be the same in both services (the local default is).
+
+- Trainings from `data.sql` were never sent, so a `DELETE` for them stops at 0.
 - Limitation: a skipped update is only logged and then lost: it is not retried, and the summary stays wrong until the data is
   corrected. A real system needs a retry or an outbox table (the event is saved with the training and sent until it succeeds).
-- Both services check the same JWT: `gym-crm` passes the token of the user on, and `trainer-workload` verifies it
-  with the same `gym.jwt.secret` (`JWT_SECRET`). The secret must be equal in both.
-- The `X-Transaction-Id` of the request goes to `trainer-workload`, so the logs of both services have the same `txId`.
-- Shared code (logging filters, logback base) is in `gym-common`.
-
-Swagger UI of the microservice: http://localhost:8081/swagger-ui/index.html (Authorize with the token of a Gym CRM user).
-
-Start: `mvn install -DskipTests` once, then `discovery`, `trainer-workload` and `gym-crm` with `mvn spring-boot:run -pl <module>`
-(a new service is visible to the others after ~30 seconds), or all together with Docker: see [DOCKER.md](DOCKER.md).
+- The data of `trainer-workload` is in memory: a restart empties it.
 
 ## Endpoints
 
 Paths, bodies, query parameters and examples are in Swagger UI; paths start with `/api/v1`.
+
 Logout (`POST /api/v1/logout`) is handled by Spring Security, so it is not in Swagger.
 Access: registration needs no sign-in; any signed-in user may read any profile and the training types;
 the other calls work only for your own username (or `traineeUsername` in the body), otherwise 403.
 
 ## Authentication
 
-- Login (HTTP Basic) and registration return a JWT; the other calls need `Authorization: Bearer <token>`.
-- The token is signed with `gym.jwt.secret` (HS256, `JWT_SECRET` in stg and prod) and lives `gym.jwt.lifetime` (1 hour).
+The calls and their status codes are in Swagger UI; what Swagger does not show:
+
+- The token is signed by `gym-crm` with `gym.jwt.secret` (HS256, `JWT_SECRET` in stg and prod) and lives `gym.jwt.lifetime` (1 hour).
   It holds the user id: after the profile is deleted it gives 401, even when a new user gets the same username.
-- A missing or wrong token gives 401 before any 400 or 403. Password change takes the old password in the body.
 - A blocked user gets 429 even with the right password; the block is stored in `users`, so a restart keeps it.
-- Logout needs a valid token (401 without it), answers 204 and puts the token id into `revoked_tokens`; other tokens keep working.
-- CORS: origins from `gym.cors.allowed-origins` (default `http://localhost:3000`; env `CORS_ALLOWED_ORIGINS`, comma-separated).
+- Logout puts the token id into `revoked_tokens`; other tokens keep working.
 
 ## Errors
 
-Every error has the body `{"status": 404, "error": "Not Found", "message": "..."}`; the status codes of each call are in Swagger UI.
+Both services: every error has the body `{"status": 404, "error": "Not Found", "message": "..."}`; the status codes of each call are in Swagger UI.
 
 ## Logging
 
-Logback, `gym-crm/src/main/resources/logback.xml`: the format, the default log levels, the output (console and `logs/gym-crm.log`).
-A profile overrides them in `application-<profile>.yml`.
+The same in both services; the filters and the format are in `gym-common`. Logback, `src/main/resources/logback.xml` of a service:
+the default log levels, the output (console and `logs/<service>.log`). In `gym-crm` a profile overrides them in `application-<profile>.yml`.
 
 - Every call gets a transactionId (from the `X-Transaction-Id` header or a new UUID); it is in every log line of the call
   and in the response header.
@@ -131,10 +130,11 @@ A profile overrides them in `application-<profile>.yml`.
 ## Tests and coverage
 
 ```bash
-mvn clean install
+mvn clean verify
 ```
 
-Coverage report: `gym-crm/target/site/jacoco/index.html`.
+Coverage reports (JaCoCo): `gym-crm/target/site/jacoco/index.html`, `trainer-workload/target/site/jacoco/index.html`,
+`gym-common/target/site/jacoco/index.html`.
 
 ## Decisions
 
