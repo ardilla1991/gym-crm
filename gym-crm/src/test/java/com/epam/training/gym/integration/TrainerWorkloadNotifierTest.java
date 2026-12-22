@@ -57,6 +57,7 @@ class TrainerWorkloadNotifierTest {
         Message message = mock(Message.class);
         postProcessor.getValue().postProcessMessage(message);
         verify(message).setStringProperty(WorkloadMessaging.TRANSACTION_ID_PROPERTY, "tx-1");
+        verify(message).setStringProperty(WorkloadMessaging.GROUP_PROPERTY, "Anna.Lee");
     }
 
     @Test

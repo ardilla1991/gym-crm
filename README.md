@@ -8,7 +8,7 @@ All services in Docker: see [DOCKER.md](DOCKER.md).
 
 ## Layers
 
-Maven modules: `gym-crm` (this service), `trainer-workload` (workload microservice), `discovery` (Eureka server), `gym-common` (logging shared by both services). In `gym-crm` the layers are packages.
+Maven modules: `gym-crm` (this service), `trainer-workload` (workload microservice), `discovery` (Eureka server), `gym-common` (logging and queue names shared by both services). In `gym-crm` the layers are packages.
 
 | Package       | What is there                                                             | Works with                      |
 |---------------|---------------------------------------------------------------------------|---------------------------------|
@@ -19,7 +19,8 @@ Maven modules: `gym-crm` (this service), `trainer-workload` (workload microservi
 | `model`       | models: Lombok and validation, no JPA                                     | —                               |
 
 `GymApplication` (the root package) starts Spring Boot. Settings: `gym-crm/src/main/resources/application.yml`.
-`trainer-workload` has the same layers (`api`, `service`, `persistence`, `model`) and `security` (the JWT check).
+`trainer-workload` has the same layers (`api` with the REST controller and the queue listener, `service`, `persistence`, `model`)
+and `security` (the JWT check).
 
 ## Run
 
@@ -55,6 +56,7 @@ $env:ACTIVEMQ_PASSWORD="gym"
 $env:JWT_SECRET="at-least-32-characters-long-secret"
 mvn spring-boot:run -pl gym-crm "-Dspring-boot.run.profiles=stg"
 ```
+`trainer-workload` has the profiles `stg` and `prod` too: they need `ACTIVEMQ_*`, `JWT_SECRET` and `DB_*` of its own database.
 
 stg and prod only validate the schema. A database created before the security changes needs these first:
 ```sql
@@ -68,7 +70,7 @@ Passwords saved as plain text in such a database are not accepted: set a BCrypt 
 - Swagger UI: http://localhost:8080/swagger-ui/index.html (**Authorize**: `basicAuth` with a user below for Login, `bearerAuth` with its token)
 - OpenAPI JSON: http://localhost:8080/v3/api-docs
 - Health check: http://localhost:8080/api/v1/health
-- Actuator health: http://localhost:8080/actuator/health; own checks: `trainingTypes` (all training types are in the database), `memory` (heap used below 90%)
+- Actuator health: http://localhost:8080/actuator/health (`DOWN` without the broker); own checks: `trainingTypes` (all training types are in the database), `memory` (heap used below 90%)
 - Prometheus metrics: http://localhost:8080/actuator/prometheus; own metrics: `gym_registrations_total` (by role), `gym_trainings_added_total`, `gym_authentication_failures_total`
 
 `trainer-workload` (8081), no actuator:
@@ -91,7 +93,7 @@ curl -H "Authorization: Bearer <token from the login response>" http://localhost
 
 ## Microservices
 
-Ports: `discovery` 8761, `gym-crm` 8080, `trainer-workload` 8081, ActiveMQ 61616 (web console http://localhost:8161, `admin` / `admin`).
+Ports: `discovery` 8761, `gym-crm` 8080, `trainer-workload` 8081 (8081-8083 in Docker), ActiveMQ 61616 (web console http://localhost:8161, `admin` / `admin`).
 `JWT_SECRET` must be the same in both services (the local default is).
 
 `gym-crm` sends the workload changes to the queue `trainer-workload`; while `trainer-workload` is down, they wait there.
@@ -99,8 +101,10 @@ Ports: `discovery` 8761, `gym-crm` 8080, `trainer-workload` 8081, ActiveMQ 61616
 - A message without required information goes to `trainer-workload.DLQ` (the reason is in `errorReason`),
   a message that fails to be processed goes to `ActiveMQ.DLQ` after redeliveries.
 - Trainings from `data.sql` were never sent, so a `DELETE` for them stops at 0.
+- Scaling: a copy of `trainer-workload` reads the queue with up to 5 consumers; several copies need a shared database
+  (see [DOCKER.md](DOCKER.md)). Messages of one trainer are processed in order (`JMSXGroupID`).
 - Limitations: an update is lost if the broker is down, and counted twice if delivered twice.
-- The data of `trainer-workload` is in memory: a restart empties it.
+- Locally the data of `trainer-workload` is in memory: a restart empties it.
 
 ## Endpoints
 

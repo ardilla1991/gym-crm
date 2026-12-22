@@ -39,6 +39,22 @@ services:
     networks:
       - gym-net
 
+  workload-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: trainer_workload
+      POSTGRES_USER: gym
+      POSTGRES_PASSWORD: gym
+    volumes:
+      - trainer-workload-data:/var/lib/postgresql/data
+    networks:
+      - gym-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U gym -d trainer_workload"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   discovery:
     build:
       context: .
@@ -55,19 +71,26 @@ services:
       context: .
       args:
         MODULE: trainer-workload
-    container_name: gym-crm-trainer-workload
     environment:
       <<: [*jwt-secret, *activemq]
+      SPRING_DATASOURCE_URL: jdbc:postgresql://workload-db:5432/trainer_workload
+      SPRING_DATASOURCE_USERNAME: gym
+      SPRING_DATASOURCE_PASSWORD: gym
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
       EUREKA_URL: http://discovery:8761/eureka
       # Register with the IP address: the container host name is not known to the other services
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
     ports:
-      - "8081:8081"
+      - "8081-8083:8081"
     networks:
       - gym-net
     depends_on:
-      - discovery
-      - activemq
+      workload-db:
+        condition: service_healthy
+      discovery:
+        condition: service_started
+      activemq:
+        condition: service_started
 
   app:
     build:
@@ -100,3 +123,4 @@ networks:
 
 volumes:
   gym-crm-data:
+  trainer-workload-data:

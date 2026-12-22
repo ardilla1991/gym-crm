@@ -33,7 +33,7 @@ docker stop gym-crm
 ## SubTask 2. Enabled integrations
 
 **1. Network configuration:** [docker-compose.yml](docker-compose.yml), network `gym-net`. Services: `postgres` (the database host),
-`activemq` (61616, web console 8161), `discovery` (Eureka, 8761), `trainer-workload` (8081) and `app` (Gym CRM, 8080).
+`activemq` (61616, web console 8161), `discovery` (Eureka, 8761), `trainer-workload` (8081-8083) with its database `workload-db`, and `app` (Gym CRM, 8080).
 Gym CRM sends the trainings to the microservice through the queue `trainer-workload` (`ACTIVEMQ_URL`). `gym-crm` and `trainer-workload` need the same `JWT_SECRET`: compose gives both one value
 (set your own: `$env:JWT_SECRET = "..."` before `docker compose up`).
 
@@ -61,6 +61,11 @@ curl.exe -H "Authorization: Bearer <token>" http://localhost:8081/api/v1/workloa
 Stop:
 ```powershell
 docker compose down
+```
+
+**Several copies of the microservice**: they share the queue and the database.
+```powershell
+docker compose up -d --scale trainer-workload=3
 ```
 
 ## SubTask 3. Shell and application logs

@@ -39,6 +39,7 @@ public class TrainerWorkloadNotifier {
         try {
             jmsTemplate.convertAndSend(WorkloadMessaging.QUEUE, request, message -> {
                 message.setStringProperty(WorkloadMessaging.TRANSACTION_ID_PROPERTY, transactionId);
+                message.setStringProperty(WorkloadMessaging.GROUP_PROPERTY, request.username());
                 return message;
             });
             log.info("Workload sent: trainer={}, action={}", request.username(), request.actionType());

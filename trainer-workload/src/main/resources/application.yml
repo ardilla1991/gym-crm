@@ -1,6 +1,10 @@
 spring:
   application:
     name: trainer-workload
+  jms:
+    listener:
+      min-concurrency: 1
+      max-concurrency: 5
   activemq:
     broker-url: ${ACTIVEMQ_URL:tcp://localhost:61616}
     user: ${ACTIVEMQ_USER:gym}
