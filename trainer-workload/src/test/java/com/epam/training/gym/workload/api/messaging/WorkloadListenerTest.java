@@ -4,8 +4,8 @@ import com.epam.training.gym.common.messaging.WorkloadMessaging;
 import com.epam.training.gym.workload.api.dto.WorkloadRequest;
 import com.epam.training.gym.workload.model.ActionType;
 import com.epam.training.gym.workload.service.TrainerWorkloadService;
-import com.epam.training.gym.workload.service.exception.InvalidInputException;
 import jakarta.jms.JMSException;
+import jakarta.jms.Message;
 import jakarta.jms.TextMessage;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
@@ -13,16 +13,20 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
+import org.springframework.jms.core.JmsTemplate;
+import org.springframework.jms.core.MessagePostProcessor;
 
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class WorkloadListenerTest {
@@ -30,6 +34,7 @@ class WorkloadListenerTest {
     private static ValidatorFactory validatorFactory;
 
     private TrainerWorkloadService service;
+    private JmsTemplate jmsTemplate;
     private WorkloadListener listener;
 
     @BeforeAll
@@ -45,7 +50,8 @@ class WorkloadListenerTest {
     @BeforeEach
     void setUp() {
         service = Mockito.mock(TrainerWorkloadService.class);
-        listener = new WorkloadListener(service, validatorFactory.getValidator());
+        jmsTemplate = Mockito.mock(JmsTemplate.class);
+        listener = new WorkloadListener(service, validatorFactory.getValidator(), jmsTemplate);
     }
 
     @Test
@@ -53,14 +59,20 @@ class WorkloadListenerTest {
         listener.onWorkload(request("John.Smith", 60), "tx-1");
 
         verify(service).update(any());
+        verifyNoInteractions(jmsTemplate);
     }
 
     @Test
-    void onWorkload_missingFields_throwsAndDoesNotUpdate() {
-        InvalidInputException e = assertThrows(InvalidInputException.class,
-                () -> listener.onWorkload(request(null, null), null));
+    void onWorkload_missingFields_movesMessageToDeadLetterQueue() throws JMSException {
+        listener.onWorkload(request(null, null), "tx-1");
 
-        assertEquals("trainingDuration: must not be null; username: must not be blank", e.getMessage());
+        ArgumentCaptor<MessagePostProcessor> postProcessor = ArgumentCaptor.forClass(MessagePostProcessor.class);
+        verify(jmsTemplate).convertAndSend(eq(WorkloadMessaging.DEAD_LETTER_QUEUE), eq((Object) request(null, null)),
+                postProcessor.capture());
+        Message message = mock(Message.class);
+        postProcessor.getValue().postProcessMessage(message);
+        verify(message).setStringProperty(WorkloadMessaging.ERROR_PROPERTY,
+                "trainingDuration: must not be null; username: must not be blank");
         verify(service, never()).update(any());
     }
 

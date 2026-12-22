@@ -4,6 +4,8 @@ package com.epam.training.gym.common.messaging;
 public final class WorkloadMessaging {
 
     public static final String QUEUE = "trainer-workload";
+    public static final String DEAD_LETTER_QUEUE = QUEUE + ".DLQ";
+    public static final String ERROR_PROPERTY = "errorReason";
     public static final String TYPE_PROPERTY = "_type";
     public static final String TYPE_ID = "workload";
     public static final String TRANSACTION_ID_PROPERTY = "transactionId";
