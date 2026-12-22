@@ -6,15 +6,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 /** Turns exceptions from the controllers into HTTP statuses with an ApiError body. */
 @RestControllerAdvice
@@ -25,22 +22,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(WorkloadNotFoundException.class)
     public ResponseEntity<ApiError> handleNotFound(WorkloadNotFoundException e) {
         return respond(HttpStatus.NOT_FOUND, e.getMessage());
-    }
-
-    /** @Valid failed: lists every invalid field, for example "username: must not be blank". */
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException e) {
-        String message = e.getBindingResult().getFieldErrors().stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .sorted()
-                .collect(Collectors.joining("; "));
-        return respond(HttpStatus.BAD_REQUEST, message);
-    }
-
-    /** The body is not valid JSON or has a wrong value, for example an unknown action type. */
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException e) {
-        return respond(HttpStatus.BAD_REQUEST, "Request body is missing or malformed");
     }
 
     /** A path parameter has a wrong format, for example year=abc. */
