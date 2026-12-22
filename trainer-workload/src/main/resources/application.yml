@@ -1,6 +1,10 @@
 spring:
   application:
     name: trainer-workload
+  activemq:
+    broker-url: ${ACTIVEMQ_URL:tcp://localhost:61616}
+    user: ${ACTIVEMQ_USER:gym}
+    password: ${ACTIVEMQ_PASSWORD:gym}
   jpa:
     open-in-view: false
 

@@ -10,3 +10,7 @@ spring:
 eureka:
   client:
     enabled: false
+management:
+  health:
+    jms:
+      enabled: false

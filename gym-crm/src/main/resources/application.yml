@@ -1,24 +1,12 @@
 spring:
   application:
     name: gym-crm
+  activemq:
+    broker-url: ${ACTIVEMQ_URL:tcp://localhost:61616}
+    user: ${ACTIVEMQ_USER:gym}
+    password: ${ACTIVEMQ_PASSWORD:gym}
   profiles:
     default: local
-  cloud:
-    openfeign:
-      circuitbreaker:
-        enabled: true
-      client:
-        config:
-          default:
-            # A slow microservice must not hold the request of the user
-            connect-timeout: 2000
-            read-timeout: 2000
-    circuitbreaker:
-      resilience4j:
-        # The call runs in the thread of the request: the Bearer interceptor and the log need its context.
-        # The Feign timeouts already limit a call, so the time limiter is not needed
-        disable-time-limiter: true
-        disable-thread-pool: true
   jpa:
     # Entities are loaded only inside the service transactions, not while the response is written
     open-in-view: false
@@ -50,12 +38,3 @@ eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
-
-resilience4j:
-  circuitbreaker:
-    configs:
-      default:
-        sliding-window-size: 5
-        minimum-number-of-calls: 3
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 10s

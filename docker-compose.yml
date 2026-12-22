@@ -3,6 +3,11 @@ x-jwt-secret: &jwt-secret
   # The same value for gym-crm (signs the tokens) and trainer-workload (checks them)
   JWT_SECRET: ${JWT_SECRET:-compose-secret-must-have-at-least-32-characters}
 
+x-activemq: &activemq
+  ACTIVEMQ_URL: tcp://activemq:61616
+  ACTIVEMQ_USER: gym
+  ACTIVEMQ_PASSWORD: gym
+
 services:
   postgres:
     image: postgres:17
@@ -23,6 +28,18 @@ services:
       timeout: 5s
       retries: 10
 
+  activemq:
+    image: apache/activemq-classic:6.2.0
+    container_name: gym-crm-activemq
+    environment:
+      ACTIVEMQ_CONNECTION_USER: gym
+      ACTIVEMQ_CONNECTION_PASSWORD: gym
+    ports:
+      - "61616:61616"
+      - "8161:8161"
+    networks:
+      - gym-net
+
   discovery:
     build:
       context: .
@@ -41,7 +58,7 @@ services:
         MODULE: trainer-workload
     container_name: gym-crm-trainer-workload
     environment:
-      <<: *jwt-secret
+      <<: [*jwt-secret, *activemq]
       EUREKA_URL: http://discovery:8761/eureka
       # Register with the IP address: the container host name is not known to the other services
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
@@ -51,6 +68,7 @@ services:
       - gym-net
     depends_on:
       - discovery
+      - activemq
 
   app:
     build:
@@ -59,7 +77,7 @@ services:
         MODULE: gym-crm
     container_name: gym-crm-app
     environment:
-      <<: *jwt-secret
+      <<: [*jwt-secret, *activemq]
       SPRING_PROFILES_ACTIVE: dev
       DB_URL: jdbc:postgresql://postgres:5432/gym_crm
       DB_USERNAME: gym
@@ -74,6 +92,8 @@ services:
       postgres:
         condition: service_healthy
       discovery:
+        condition: service_started
+      activemq:
         condition: service_started
 
 networks:
