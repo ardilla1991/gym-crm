@@ -1,6 +1,6 @@
 # Docker task
 
-Services: Main (Gym CRM), Trainer Workload (microservice) and the Eureka server (discovery).
+Services: Main (Gym CRM), Trainer Workload (microservice), the Eureka server (discovery) and the ActiveMQ broker.
 
 Requirements: Docker. All commands run from the project root.
 
@@ -18,9 +18,9 @@ Another service, for example:
 docker build --build-arg MODULE=trainer-workload -t trainer-workload .
 ```
 
-**3. Run the application** (profile `local`, H2)
+**3. Run the application** (profile `local`, H2, no broker, so its health check is off)
 ```powershell
-docker run --rm -p 8080:8080 --name gym-crm gym-crm
+docker run --rm -p 8080:8080 -e MANAGEMENT_HEALTH_JMS_ENABLED=false --name gym-crm gym-crm
 ```
 
 Result: http://localhost:8080/actuator/health shows `UP`, database `H2`.
@@ -33,15 +33,15 @@ docker stop gym-crm
 ## SubTask 2. Enabled integrations
 
 **1. Network configuration:** [docker-compose.yml](docker-compose.yml), network `gym-net`. Services: `postgres` (the database host),
-`discovery` (Eureka, 8761), `trainer-workload` (8081) and `app` (Gym CRM, 8080). The services find each other through Eureka
-(`EUREKA_URL`). `gym-crm` and `trainer-workload` need the same `JWT_SECRET`: compose gives both one value
+`activemq` (61616, web console 8161), `discovery` (Eureka, 8761), `trainer-workload` (8081) and `app` (Gym CRM, 8080).
+Gym CRM sends the trainings to the microservice through the queue `trainer-workload` (`ACTIVEMQ_URL`). `gym-crm` and `trainer-workload` need the same `JWT_SECRET`: compose gives both one value
 (set your own: `$env:JWT_SECRET = "..."` before `docker compose up`).
 
 **2. Run the application with the database** (profile `dev`, PostgreSQL)
 
-First start (empty database), creates the tables and loads `data.sql`:
+First start (empty database), creates the tables and loads `data.sql`; stop it with Ctrl+C after `Started GymApplication`:
 ```powershell
-docker compose run --build --rm app --spring.jpa.hibernate.ddl-auto=create-only --spring.main.web-application-type=none
+docker compose run --build --rm app --spring.jpa.hibernate.ddl-auto=create-only
 ```
 
 Start:
@@ -81,7 +81,7 @@ tail -n 30 logs/gym-crm.log
 exit
 ```
 
-Result: the log shows the REST calls with their `txId`. The microservice logs the same `txId` for the call it got from Gym CRM:
+Result: the log shows the REST calls with their `txId`. The microservice logs the same `txId` for the message it got from Gym CRM:
 ```powershell
 docker compose logs trainer-workload
 ```

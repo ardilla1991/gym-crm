@@ -1,7 +1,7 @@
 # Gym CRM
 
 REST API for a gym CRM on Spring Boot 4 and the `trainer-workload` microservice that counts the monthly training minutes
-of the trainers. Spring MVC on embedded Tomcat, JPA with Hibernate, H2 or PostgreSQL, Eureka, Feign with a circuit breaker, JWT.
+of the trainers. Spring MVC on embedded Tomcat, JPA with Hibernate, H2 or PostgreSQL, Eureka, ActiveMQ, JWT.
 Requirements: JDK 21, Maven 3.9+; optional Docker or a local PostgreSQL.
 
 All services in Docker: see [DOCKER.md](DOCKER.md).
@@ -28,26 +28,30 @@ Each environment is a Spring profile with its own database (`gym-crm/src/main/re
 **local** (default): H2 in memory, data from `db/data.sql` on every start.
 First build the modules once, so that `gym-common` is available to `-pl`; then start the services, each in its own terminal:
 ```powershell
+docker compose up -d activemq
 mvn install -DskipTests
 mvn spring-boot:run -pl discovery
 mvn spring-boot:run -pl trainer-workload
 mvn spring-boot:run -pl gym-crm
 ```
-`gym-crm` alone also works: the calls to the microservice are then skipped (see Microservices). The other profiles below start only `gym-crm`.
+The other profiles below start only `gym-crm`.
 
 **dev**: PostgreSQL in Docker.
 ```powershell
-docker compose up -d postgres
+docker compose up -d postgres activemq
 mvn spring-boot:run -pl gym-crm "-Dspring-boot.run.profiles=dev"
 ```
 First start on an empty database: add `"-Dspring-boot.run.arguments=--spring.jpa.hibernate.ddl-auto=create"`.
 
-**stg** and **prod**: the database and the token secret come only from environment variables
+**stg** and **prod**: the database, the broker and the token secret come only from environment variables
 (for prod the same with `profiles=prod`).
 ```powershell
 $env:DB_URL="jdbc:postgresql://localhost:5432/gym_crm"
 $env:DB_USERNAME="gym"
 $env:DB_PASSWORD="gym"
+$env:ACTIVEMQ_URL="tcp://localhost:61616"
+$env:ACTIVEMQ_USER="gym"
+$env:ACTIVEMQ_PASSWORD="gym"
 $env:JWT_SECRET="at-least-32-characters-long-secret"
 mvn spring-boot:run -pl gym-crm "-Dspring-boot.run.profiles=stg"
 ```
@@ -87,12 +91,15 @@ curl -H "Authorization: Bearer <token from the login response>" http://localhost
 
 ## Microservices
 
-Ports: `discovery` 8761, `gym-crm` 8080, `trainer-workload` 8081.
-A new service is visible to the others after ~30 seconds. The timeout and the circuit breaker of the call are set in `gym-crm/src/main/resources/application.yml`; `JWT_SECRET` must be the same in both services (the local default is).
+Ports: `discovery` 8761, `gym-crm` 8080, `trainer-workload` 8081, ActiveMQ 61616 (web console http://localhost:8161, `admin` / `admin`).
+`JWT_SECRET` must be the same in both services (the local default is).
 
+`gym-crm` sends the workload changes to the queue `trainer-workload`; while `trainer-workload` is down, they wait there.
+
+- A message without required information goes to `trainer-workload.DLQ` (the reason is in `errorReason`),
+  a message that fails to be processed goes to `ActiveMQ.DLQ` after redeliveries.
 - Trainings from `data.sql` were never sent, so a `DELETE` for them stops at 0.
-- Limitation: a skipped update is only logged and then lost: it is not retried, and the summary stays wrong until the data is
-  corrected. A real system needs a retry or an outbox table (the event is saved with the training and sent until it succeeds).
+- Limitations: an update is lost if the broker is down, and counted twice if delivered twice.
 - The data of `trainer-workload` is in memory: a restart empties it.
 
 ## Endpoints
@@ -122,7 +129,7 @@ The same in both services; the filters and the format are in `gym-common`. Logba
 the default log levels, the output (console and `logs/<service>.log`). In `gym-crm` a profile overrides them in `application-<profile>.yml`.
 
 - Every call gets a transactionId (from the `X-Transaction-Id` header or a new UUID); it is in every log line of the call
-  and in the response header.
+  and in the response header. The workload message carries it to `trainer-workload`.
 - Each call to `/api/v1` logs `started` and `completed` with status, duration, request and response; 2xx INFO, 4xx WARN, 5xx ERROR.
   Fields listed in `gym.logging.masked-fields` (passwords, tokens, addresses, dates of birth in `gym-crm`) are masked; the `Authorization` header is not logged.
 - Line breaks in messages become spaces, so client input can not fake a log line.

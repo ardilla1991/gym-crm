@@ -1,4 +1,3 @@
-# Gym CRM with PostgreSQL, the Eureka server and the trainer-workload microservice
 x-jwt-secret: &jwt-secret
   # The same value for gym-crm (signs the tokens) and trainer-workload (checks them)
   JWT_SECRET: ${JWT_SECRET:-compose-secret-must-have-at-least-32-characters}
